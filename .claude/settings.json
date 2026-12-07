@@ -1,0 +1,14 @@
+{
+  "enabledPlugins": {
+    "claude-security@claude-plugins-official": true,
+    "claude-md-management@claude-plugins-official": true,
+    "claude-code-setup@claude-plugins-official": true
+  },
+  "permissions": {
+    "deny": [
+      "Read(./os/config.json)",
+      "Read(**/.env)",
+      "Read(**/keys.json)"
+    ]
+  }
+}

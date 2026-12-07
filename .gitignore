@@ -1,0 +1,9 @@
+os/config.json
+os/logs/
+os/backups/
+os/hud/vendor/
+workspace/
+vault/receipts/*.jsonl
+node_modules/
+__pycache__/
+.venv/

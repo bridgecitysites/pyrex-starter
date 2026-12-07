@@ -1,0 +1,44 @@
+/* THE FORGE (forge.js): the workshop. Same glass and palette as the other pages. */
+body[data-page="forge"] .grid, body[data-page="forge"] .ws { display: none; }
+.forge { display: grid; grid-template-columns: clamp(16rem, 18vw, 22rem) minmax(0, 1fr) clamp(17rem, 20vw, 24rem); gap: 1.1rem; padding: .4rem 1.4rem .8rem; min-height: 0; overflow: hidden; }
+.forge[hidden] { display: none; }
+.forge .fcol { display: flex; flex-direction: column; gap: 1rem; min-height: 0; overflow: auto; }
+.forge .fmid { overflow: hidden; }
+.fhead h2 { margin: 0; text-transform: uppercase; letter-spacing: .16em; font-size: 1.5rem; color: var(--bone); }
+.fhead h2 span { color: var(--ember-t); letter-spacing: .08em; text-transform: none; font-size: 1.15rem; }
+.fhead p { margin: .3rem 0 0; color: var(--muted); max-width: 75ch; }
+.fbiz { display: flex; flex-direction: column; gap: .35rem; }
+.fbiz button { position: relative; text-align: left; display: flex; flex-direction: column; gap: .1rem; padding: .6rem .75rem; color: var(--text); cursor: pointer; background: rgba(6,9,13,.35); border: 1px solid rgba(126,166,201,.2); }
+.fbiz button:hover { border-color: rgba(160,200,235,.5); }
+.fbiz button[aria-current="true"] { border-color: var(--ember-t); box-shadow: inset 3px 0 0 var(--ember-t); background: rgba(200,16,46,.1); }
+.fbiz small { color: var(--muted); font-size: .78rem; } .fbiz em { position: absolute; right: .6rem; top: .55rem; font-style: normal; font: 600 .7rem var(--mono); color: #fff; background: var(--ember-t); padding: 0 .35rem; }
+.faddorder { display: flex; gap: .4rem; margin: .4rem 0 .6rem; }
+.faddorder input { flex: 1; min-width: 0; padding: .5rem .6rem; color: var(--text); background: rgba(4,6,9,.6); border: 1px solid rgba(126,166,201,.3); font: inherit; }
+.forders ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .3rem; }
+.forders li { display: grid; grid-template-columns: auto 1fr auto; gap: .5rem; align-items: start; padding: .45rem .3rem; border-bottom: 1px solid rgba(126,166,201,.1); }
+.forders li.done span:not(.facts) { color: var(--muted); text-decoration: line-through; }
+.ftick { width: 1.15rem; height: 1.15rem; margin-top: .15rem; border: 1px solid rgba(160,200,235,.6); background: none; color: var(--ok); cursor: pointer; font-size: .8rem; line-height: 1; padding: 0; }
+.facts { display: flex; gap: .3rem; }
+.fchips { display: flex; flex-wrap: wrap; gap: .35rem; margin-bottom: .6rem; }
+.chipbtn { font: 500 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: rgba(160,200,235,.9); padding: .35rem .6rem; border: 1px solid rgba(126,166,201,.3); background: rgba(8,12,16,.3); cursor: pointer; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 0 100%); }
+.chipbtn:hover { color: var(--bone); border-color: var(--line-hi); background: rgba(126,166,201,.12); }
+#fbrieftext { width: 100%; resize: vertical; min-height: 4.2rem; padding: .6rem .7rem; color: var(--text); background: rgba(4,6,9,.6); border: 1px solid rgba(126,166,201,.3); font: inherit; line-height: 1.45; }
+.fgo { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: .6rem; }
+.fterm { position: relative; flex: 1; min-height: 16rem; border: 1px solid rgba(126,166,201,.25); background: rgba(4,6,9,.55); display: flex; }
+.fterm .fempty { margin: auto; color: var(--muted); padding: 1rem; text-align: center; }
+.fterm:has(.termdrawer) .fempty { display: none; }
+.termdrawer.docked { position: relative !important; inset: auto !important; left: auto; right: auto; bottom: auto; height: auto !important; flex: 1; z-index: auto; border: 0; background: transparent !important; }
+.termdrawer.docked #termhide { display: none; }
+.fbranch { margin: 0 0 .5rem; color: var(--muted); font-size: .85rem; }
+.ffiles { list-style: none; margin: 0 0 .6rem; padding: 0; max-height: 18rem; overflow: auto; }
+.ffiles button { display: flex; gap: .5rem; align-items: baseline; width: 100%; text-align: left; background: none; border: 0; color: var(--text); padding: .25rem 0; cursor: pointer; font: .82rem var(--mono); word-break: break-all; }
+.ffiles button:hover { color: var(--bone); }
+.ffiles i { font-style: normal; font-size: .62rem; letter-spacing: .08em; text-transform: uppercase; padding: 0 .3rem; border: 1px solid currentColor; flex: none; }
+.k-new, .k-added { color: var(--ok); } .k-deleted { color: var(--ember-t); } .k-changed, .k-renamed { color: var(--amber); }
+pre.fdiff { margin: 0; max-height: 70vh; overflow: auto; font: .8rem/1.45 var(--mono); white-space: pre; }
+pre.fdiff .a { color: #7fd29b; background: rgba(99,185,138,.08); } pre.fdiff .d { color: #ff8a96; background: rgba(255,90,106,.08); } pre.fdiff .h { color: var(--steel); }
+#modal:has(pre.fdiff) { width: min(90rem, 95vw); }
+.fstale { margin: 2rem auto; max-width: 40rem; grid-column: 1 / -1; }
+
+
+@media (max-width: 1300px) { .forge { grid-template-columns: 15rem minmax(0, 1fr); } .forge .fright { display: none; } }
