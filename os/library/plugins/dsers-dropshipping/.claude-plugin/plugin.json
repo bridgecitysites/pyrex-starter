@@ -1,0 +1,10 @@
+{
+  "name": "dsers-dropshipping",
+  "version": "1.0.0",
+  "description": "DSers' dropshipping skill: true profit per product, supplier and order problems, clean listings from supplier data, and a pre-launch rules check. The skill only: DSers' MCP connector is left out. Copied at 37c2f0f.",
+  "homepage": "https://github.com/dsers/dsers-agent-skills/tree/37c2f0f1f6cb1c8d66171da97eaef5906e0c7712",
+  "author": {
+    "name": "DSers",
+    "url": "https://www.dsers.com"
+  }
+}

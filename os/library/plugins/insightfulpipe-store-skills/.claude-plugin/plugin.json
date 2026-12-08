@@ -1,0 +1,10 @@
+{
+  "name": "insightfulpipe-store-skills",
+  "version": "1.0.0",
+  "description": "Six store skills that work from exported reports: launch checklist, profit on ad spend (POAS), AOV optimizer, bundles and cross-sells, returns and refunds, ads playbook. Copied at 23dd7ef.",
+  "homepage": "https://github.com/Insightful-Pipe/ecommerce-skills/tree/23dd7ef27394b18723517aae0fc2bd00e0118498",
+  "author": {
+    "name": "InsightfulPipe",
+    "url": "https://github.com/Insightful-Pipe"
+  }
+}

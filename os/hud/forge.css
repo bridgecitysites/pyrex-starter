@@ -1,6 +1,6 @@
 /* THE FORGE (forge.js): the workshop. Same glass and palette as the other pages. */
 body[data-page="forge"] .grid, body[data-page="forge"] .ws { display: none; }
-.forge { display: grid; grid-template-columns: clamp(16rem, 18vw, 22rem) minmax(0, 1fr) clamp(17rem, 20vw, 24rem); gap: 1.1rem; padding: .4rem 1.4rem .8rem; min-height: 0; overflow: hidden; }
+.forge { display: grid; grid-template-columns: clamp(16rem, 17vw, 21rem) minmax(0, 1fr); gap: 1.1rem; padding: .4rem 1.4rem .8rem; min-height: 0; overflow: hidden; }
 .forge[hidden] { display: none; }
 .forge .fcol { display: flex; flex-direction: column; gap: 1rem; min-height: 0; overflow: auto; }
 .forge .fmid { overflow: hidden; }
@@ -41,4 +41,9 @@ pre.fdiff .a { color: #7fd29b; background: rgba(99,185,138,.08); } pre.fdiff .d 
 .fstale { margin: 2rem auto; max-width: 40rem; grid-column: 1 / -1; }
 
 
-@media (max-width: 1300px) { .forge { grid-template-columns: 15rem minmax(0, 1fr); } .forge .fright { display: none; } }
+@media (max-width: 1100px) { .forge { grid-template-columns: minmax(0, 1fr); } .forge .fleft { display: none; } }
+
+/* the Studio lives in the Forge (Dec 7): it fills the middle column under the header */
+.forge .fmid { display: flex; flex-direction: column; gap: .8rem; }
+.forge .fmid .wstudio { flex: 1; height: auto; min-height: 0; }
+.forge .fhead p { font-size: .88rem; }

@@ -1,0 +1,599 @@
+{
+ "name": "skills-library",
+ "plugins": [
+  {
+   "name": "caveman",
+   "source": "./plugins/caveman",
+   "description": "Julius Brussee's caveman voice: shorter answers with every technical fact kept. The skill only, without the upstream hooks and proxy.",
+   "category": "productivity",
+   "tags": [
+    "all"
+   ]
+  },
+  {
+   "name": "i-have-adhd",
+   "source": "./plugins/i-have-adhd",
+   "description": "Ayoub Ghriss's answer style: next action first, numbered steps, one next step at the end. Turn it on with /i-have-adhd.",
+   "category": "productivity",
+   "tags": [
+    "all"
+   ]
+  },
+  {
+   "name": "ponytail",
+   "source": "./plugins/ponytail",
+   "description": "Dietrich Gebert's lazy-senior-dev rules: the smallest change that fully solves a coding task. The skill only, without the upstream hooks.",
+   "category": "development",
+   "tags": [
+    "web"
+   ]
+  },
+  {
+   "name": "playwright",
+   "source": {
+    "source": "git-subdir",
+    "url": "anthropics/claude-plugins-official",
+    "path": "external_plugins/playwright",
+    "sha": "465f09344424225c25d438f2e052732c3d688d2f"
+   },
+   "description": "Microsoft's Playwright MCP: Claude opens, screenshots and tests the sites it builds in a real browser.",
+   "category": "development",
+   "tags": [
+    "web"
+   ]
+  },
+  {
+   "name": "context7",
+   "source": {
+    "source": "git-subdir",
+    "url": "anthropics/claude-plugins-official",
+    "path": "external_plugins/context7",
+    "sha": "465f09344424225c25d438f2e052732c3d688d2f"
+   },
+   "description": "Current documentation for any code library, from Upstash's hosted Context7 server.",
+   "category": "development",
+   "tags": [
+    "web"
+   ]
+  },
+  {
+   "name": "small-business",
+   "source": {
+    "source": "git-subdir",
+    "url": "anthropics/knowledge-work-plugins",
+    "path": "small-business",
+    "sha": "33d3dea41a341b341d4f5da2e8801ae0c89be2b8"
+   },
+   "description": "Anthropic's 44 small-business skills (restock, review replies, cash flow, invoices, content) with approval before any send or payment.",
+   "category": "business",
+   "tags": [
+    "ecom",
+    "ops"
+   ]
+  },
+  {
+   "name": "marketing",
+   "source": {
+    "source": "git-subdir",
+    "url": "anthropics/knowledge-work-plugins",
+    "path": "marketing",
+    "sha": "33d3dea41a341b341d4f5da2e8801ae0c89be2b8"
+   },
+   "description": "Anthropic's marketing skills: campaign plans, competitor briefs, content, email sequences, performance reports, SEO audits.",
+   "category": "marketing",
+   "tags": [
+    "ecom",
+    "web"
+   ]
+  },
+  {
+   "name": "design",
+   "source": {
+    "source": "git-subdir",
+    "url": "anthropics/knowledge-work-plugins",
+    "path": "design",
+    "sha": "33d3dea41a341b341d4f5da2e8801ae0c89be2b8"
+   },
+   "description": "Anthropic's design skills: critique, accessibility audits, design systems, UX copy and developer handoff.",
+   "category": "design",
+   "tags": [
+    "web"
+   ]
+  },
+  {
+   "name": "impeccable",
+   "source": "./plugins/impeccable",
+   "description": "Impeccable's design rules and 24 commands for frontend work, without its auto-running engine.",
+   "category": "design",
+   "tags": [
+    "web"
+   ]
+  },
+  {
+   "name": "emil-design-skills",
+   "source": "./plugins/emil-design-skills",
+   "description": "Emil Kowalski's animation and interface-polish skills for the web.",
+   "category": "design",
+   "tags": [
+    "web"
+   ]
+  },
+  {
+   "name": "taste-skill",
+   "source": {
+    "source": "github",
+    "repo": "Leonxlnx/taste-skill",
+    "sha": "6010f91a9935f1c167dfc500fb1a475681892e6b"
+   },
+   "strict": false,
+   "skills": [
+    "./skills/taste-skill"
+   ],
+   "version": "2.1.4",
+   "description": "Art direction for websites and app screens: researched style library, open-collection images with credits, real-browser checks.",
+   "category": "design",
+   "tags": [
+    "web"
+   ]
+  },
+  {
+   "name": "stitch-design",
+   "source": {
+    "source": "git-subdir",
+    "url": "google-labs-code/stitch-skills",
+    "path": "plugins/stitch-design",
+    "sha": "0337446dadde6f8c94210444e2aa9d546126480f"
+   },
+   "strict": false,
+   "version": "1.0.0",
+   "description": "Google Stitch design skills: generate screens, code to design, design systems, static HTML extraction, uploads. Needs the Stitch MCP and an API key.",
+   "category": "design",
+   "tags": [
+    "web"
+   ]
+  },
+  {
+   "name": "stitch-utilities",
+   "source": {
+    "source": "git-subdir",
+    "url": "google-labs-code/stitch-skills",
+    "path": "plugins/stitch-utilities",
+    "sha": "0337446dadde6f8c94210444e2aa9d546126480f"
+   },
+   "strict": false,
+   "version": "1.0.0",
+   "description": "Google Stitch helpers: DESIGN.md and SITE.md synthesis, prompt enhancement, taste design system, the Stitch build loop.",
+   "category": "design",
+   "tags": [
+    "web"
+   ]
+  },
+  {
+   "name": "humanizer",
+   "source": {
+    "source": "github",
+    "repo": "blader/humanizer",
+    "sha": "8c307f367c91bd974002f10f2be2965d642c13df"
+   },
+   "description": "Rewrites AI-sounding text so it reads like the writer, using Wikipedia's Signs of AI writing.",
+   "category": "writing",
+   "tags": [
+    "all"
+   ]
+  },
+  {
+   "name": "skillspector",
+   "source": "./plugins/skillspector",
+   "description": "NVIDIA's skill-inspector: a safety verdict for any agent skill from a SkillSpector scan plus a source read.",
+   "category": "security",
+   "tags": [
+    "ops",
+    "all"
+   ]
+  },
+  {
+   "name": "marketing-skills",
+   "source": {
+    "source": "github",
+    "repo": "coreyhaines31/marketingskills",
+    "sha": "e85f3cbc2e4a79bf33b2a12e9bdd9087d414735b"
+   },
+   "description": "Corey Haines' 52 marketing skills: copywriting, landing-page conversion, ad creative, pricing, offers, email, SEO.",
+   "category": "marketing",
+   "tags": [
+    "ecom",
+    "web"
+   ]
+  },
+  {
+   "name": "last30days",
+   "source": {
+    "source": "github",
+    "repo": "mvanhorn/last30days-skill",
+    "sha": "f3cd06a620e385ce15109ed6d3b70fc20c89eccc"
+   },
+   "description": "What people said about a topic in the last 30 days on Reddit, Hacker News, YouTube and more, as a brief with sources.",
+   "category": "research",
+   "tags": [
+    "ecom",
+    "ops"
+   ]
+  },
+  {
+   "name": "hyperframes",
+   "source": {
+    "source": "github",
+    "repo": "heygen-com/hyperframes",
+    "sha": "44100a53702e474687f1c68e23e31b995c7c8c12"
+   },
+   "description": "HeyGen's HyperFrames: Claude writes an animated web page and renders it to MP4 locally. Run with HYPERFRAMES_NO_TELEMETRY=1.",
+   "category": "video",
+   "tags": [
+    "ecom",
+    "influencer",
+    "web"
+   ]
+  },
+  {
+   "name": "ad-remixer",
+   "source": "./plugins/ad-remixer",
+   "description": "Every hook \u00d7 body \u00d7 CTA combination as ready-to-upload ads with FFmpeg, named so results trace back, plus a scorer that ranks the parts.",
+   "category": "marketing",
+   "tags": [
+    "ecom",
+    "influencer"
+   ]
+  },
+  {
+   "name": "competitor-watch",
+   "source": "./plugins/competitor-watch",
+   "description": "Weekly snapshots of competitors' prices, sales, stock, launches and promos, compared exactly with last week in a short brief.",
+   "category": "research",
+   "tags": [
+    "ecom"
+   ]
+  },
+  {
+   "name": "onmodel",
+   "source": "./plugins/onmodel",
+   "description": "Checks AI product and on-model photos against the real product before publishing (fidelity-check), and briefs a shoot before generating (shoot-brief).",
+   "category": "design",
+   "tags": [
+    "ecom",
+    "influencer"
+   ]
+  },
+  {
+   "name": "reverse-engineering-marketing",
+   "source": {
+    "source": "github",
+    "repo": "danscalzo/reverse-engineering-marketing",
+    "sha": "7fcb06d47238c77774b80da19d971f5961376bd2"
+   },
+   "description": "Dan Scalzo's evidence-tagged teardown of a competitor's marketing: ad libraries, landing pages, tracking, posts and reviews; read-only ads-account mapping.",
+   "category": "marketing",
+   "tags": [
+    "ecom",
+    "influencer",
+    "web"
+   ]
+  },
+  {
+   "name": "founder",
+   "source": {
+    "source": "github",
+    "repo": "emotixco/claude-skills-founder",
+    "sha": "ea6864c05c2f4a3666b9d6c14c550b20f35a04c9"
+   },
+   "description": "Emotix's 14 founder skills: validate idea, competitor matrix, pricing strategy, go-to-market on a small budget, landing page copy, email sequence. Saves to founder/.",
+   "category": "business",
+   "tags": [
+    "ecom",
+    "web"
+   ]
+  },
+  {
+   "name": "samdabs-marketing",
+   "source": "./plugins/samdabs-marketing",
+   "description": "Free-sources lead finder that drafts outreach for a person to send, plus an AI footprint audit and a local SEO audit. Plain text only.",
+   "category": "marketing",
+   "tags": [
+    "web",
+    "ops"
+   ]
+  },
+  {
+   "name": "ugc-ad-studio",
+   "source": "./plugins/ugc-ad-studio",
+   "description": "UGC ad angles from real review quotes, scripts linted for hook, length and banned claims, and a filming brief. PostOnce posting is optional and off by default.",
+   "category": "marketing",
+   "tags": [
+    "ecom",
+    "influencer"
+   ]
+  },
+  {
+   "name": "searchos",
+   "source": "./plugins/searchos",
+   "description": "SEO and AI-search checks for a store or site: on-page, schema, indexability and a sampled site audit.",
+   "category": "marketing",
+   "tags": [
+    "web",
+    "ecom"
+   ]
+  },
+  {
+   "name": "ecommerce-scraper-skills",
+   "source": {
+    "source": "github",
+    "repo": "Nero-Engine/ecommerce-scraper-skills",
+    "sha": "80d088bf603413487236888cfe5c5431511b69cc"
+   },
+   "description": "Scores scraper exports locally: price per unit, Amazon review trend, winning Facebook ads, Reddit's most recommended products.",
+   "category": "research",
+   "tags": [
+    "ecom"
+   ]
+  },
+  {
+   "name": "social-media-image-sizes",
+   "source": "./plugins/social-media-image-sizes",
+   "description": "Crop product and ad images to the exact size each platform wants (Shopify, TikTok, Instagram, Pinterest and more) and check the areas the app covers.",
+   "category": "design",
+   "tags": [
+    "ecom",
+    "influencer"
+   ]
+  },
+  {
+   "name": "motion-creative-strategy",
+   "source": "./plugins/motion-creative-strategy",
+   "description": "Motion's eight creative strategy skills: brand intake, review audit, pain x persona x awareness-stage strategy, creative mechanics, hooks and visual formats for Meta and TikTok ads.",
+   "category": "marketing",
+   "tags": [
+    "agency",
+    "ecom"
+   ]
+  },
+  {
+   "name": "kelpi-meta-ads",
+   "source": "./plugins/kelpi-meta-ads",
+   "description": "Kelpi's Meta Ads Growth OS: 16 instruction-only skills from buyer-language mining to a paused media-buyer build, daily audit and two-condition fatigue rule.",
+   "category": "marketing",
+   "tags": [
+    "agency",
+    "ecom"
+   ]
+  },
+  {
+   "name": "ad-campaign-director",
+   "source": "./plugins/ad-campaign-director",
+   "description": "Ad campaign director agent and ads-agency-pro skill: client intake, research, plan, tracking, paused builds, a hard launch gate and reporting for Meta, TikTok and Google.",
+   "category": "marketing",
+   "tags": [
+    "agency"
+   ]
+  },
+  {
+   "name": "chappie",
+   "source": {
+    "source": "github",
+    "repo": "808enzo/chappie",
+    "sha": "be312554b1581cd893f89d6da8142b8f3b6ca67d"
+   },
+   "description": "35 lifecycle and email skills: welcome, cart, win-back and post-purchase flows, consent, deliverability, segmentation and email copy.",
+   "category": "marketing",
+   "tags": [
+    "agency",
+    "ecom"
+   ]
+  },
+  {
+   "name": "rebeccarae-marketing",
+   "source": "./plugins/rebeccarae-marketing",
+   "description": "Rebecca Rae Barton's marketing skills, the 21 an agency uses: Meta and TikTok ads audits, account structure, wasted spend, cross-platform audit, competitor ads, ICP and market research, copywriting, CRO and landing pages, A/B tests, UTM attribution, pricing, social strategy, email composer, retention and a read-only Klaviyo analyst.",
+   "category": "marketing"
+  },
+  {
+   "name": "adkit-ads-strategy",
+   "source": "./plugins/adkit-ads-strategy",
+   "description": "AdKit's Meta and Google ads strategy guides: account setup, tracking, campaign structure, creative, launch and optimisation, worked through Ads Manager by hand. Strategy only, without AdKit's platform tools or MCP.",
+   "category": "marketing"
+  },
+  {
+   "name": "ad-maker",
+   "source": "./plugins/ad-maker",
+   "description": "Ad creative writing from 30 hook frameworks and an angle x awareness matrix: hooks, short-form scripts, UGC briefs, storyboards, angle matrices, hook audits and image-ad prompts for TikTok, Reels, Shorts and Meta. Works without any key.",
+   "category": "marketing"
+  },
+  {
+   "name": "clip-forge",
+   "source": "./plugins/clip-forge",
+   "description": "A long video in, edited vertical clips out: scored moments, approval before rendering, captions, punch-ins and a headline. Clip only footage we have rights to.",
+   "category": "video",
+   "tags": [
+    "clipping",
+    "influencer"
+   ]
+  },
+  {
+   "name": "unslop-ui",
+   "source": "./plugins/unslop-ui",
+   "description": "Removes the 'AI look' from a site, with a read-only scanner for the tells.",
+   "category": "design",
+   "tags": [
+    "web",
+    "ecom"
+   ]
+  },
+  {
+   "name": "webdesign-agency-skills",
+   "source": "./plugins/webdesign-agency-skills",
+   "description": "/prospect-audit turns any URL into a client-ready brief, plus /improve, /lighthouse-100, /performance-audit and /responsive-check. Needs impeccable and playwright.",
+   "category": "design",
+   "tags": [
+    "web"
+   ]
+  },
+  {
+   "name": "web-interface-guidelines",
+   "source": "./plugins/web-interface-guidelines",
+   "description": "Vercel's Web Interface Guidelines as a review command, pinned (no run-time fetch).",
+   "category": "design",
+   "tags": [
+    "web",
+    "ecom"
+   ]
+  },
+  {
+   "name": "website-rebuilder",
+   "source": "./plugins/website-rebuilder",
+   "description": "Find outdated local sites, check the business is alive, rebuild from its real content and make a before/after pitch card. In Web Forge, skip its AI hero images.",
+   "category": "design",
+   "tags": [
+    "web"
+   ]
+  },
+  {
+   "name": "salon-website",
+   "source": "./plugins/salon-website",
+   "description": "Intake questions, what converts and industry rules for salon, barber, beauty, nail, spa and aesthetics websites. In Web Forge, use it for the brief and the rules only; skip its website-launch handoff.",
+   "category": "design",
+   "tags": [
+    "web"
+   ]
+  },
+  {
+   "name": "frontend-design",
+   "source": {
+    "source": "git-subdir",
+    "url": "anthropics/claude-plugins-official",
+    "path": "plugins/frontend-design",
+    "sha": "098f248576bd9ef0b8da1a5c70c390ea9efa9023"
+   },
+   "description": "Anthropic's official design skill: commit to an aesthetic before writing code, and avoid templated defaults.",
+   "category": "design",
+   "tags": [
+    "web",
+    "ecom"
+   ]
+  },
+  {
+   "name": "gsap-skills",
+   "source": {
+    "source": "github",
+    "repo": "greensock/gsap-skills",
+    "sha": "aed9cfd3277740755f6bfc1155c7aa645403b760"
+   },
+   "description": "GreenSock's official GSAP skills: tweens, timelines, ScrollTrigger, plugins, React and performance.",
+   "category": "design",
+   "tags": [
+    "web"
+   ]
+  },
+  {
+   "name": "grilling",
+   "source": "./plugins/grilling",
+   "description": "Interviews you in rounds, with a recommended answer for each question, until no decision is left assumed. /grill-me starts it.",
+   "category": "productivity",
+   "tags": [
+    "all"
+   ]
+  },
+  {
+   "name": "marketing-audit-skills",
+   "source": "./plugins/marketing-audit-skills",
+   "description": "Seven agency audit skills, from the business audit to the client report; people confirm facts and approve access and spending.",
+   "category": "marketing",
+   "tags": [
+    "agency"
+   ]
+  },
+  {
+   "name": "adswipe-creative-strategy",
+   "source": "./plugins/adswipe-creative-strategy",
+   "description": "Creative strategy from real ads: winning ads, competitor and persona maps, hooks and concepts. Skills only, no ad-library connector.",
+   "category": "marketing",
+   "tags": [
+    "agency",
+    "ecom"
+   ]
+  },
+  {
+   "name": "a11y-tests",
+   "source": "./plugins/a11y-tests",
+   "description": "Playwright and axe accessibility tests for every page, state and theme of a site.",
+   "category": "development",
+   "tags": [
+    "web",
+    "ecom"
+   ]
+  },
+  {
+   "name": "vsl-script",
+   "source": "./plugins/vsl-script",
+   "description": "A sourced video sales letter script, built as an animated HTML deck.",
+   "category": "marketing",
+   "tags": [
+    "agency",
+    "ecom"
+   ]
+  },
+  {
+   "name": "dsers-dropshipping",
+   "source": "./plugins/dsers-dropshipping",
+   "description": "Dropshipping profit, supplier and order problems, clean listings and a pre-launch rules check. No DSers connector.",
+   "category": "business",
+   "tags": [
+    "ecom"
+   ]
+  },
+  {
+   "name": "shopify-theme-audit",
+   "source": "./plugins/shopify-theme-audit",
+   "description": "Scores a Shopify theme out of 100 with a Liquid fix for each issue.",
+   "category": "development",
+   "tags": [
+    "ecom"
+   ]
+  },
+  {
+   "name": "insightfulpipe-store-skills",
+   "source": "./plugins/insightfulpipe-store-skills",
+   "description": "Launch checklist, POAS, AOV, bundles, returns and an ads playbook, from exported reports.",
+   "category": "business",
+   "tags": [
+    "ecom"
+   ]
+  },
+  {
+   "name": "boring-marketing-agency",
+   "source": "./plugins/boring-marketing-agency",
+   "description": "Agency skills: client brand files, find local clients, speed to lead, pitch the fix, Meta campaigns built PAUSED, performance review.",
+   "category": "marketing",
+   "tags": [
+    "agency",
+    "web"
+   ]
+  },
+  {
+   "name": "shopchief-picks",
+   "source": "./plugins/shopchief-picks",
+   "description": "Nine store skills: product and trend research, supplier quotes and order control, offer review, page CRO, ad-to-page match, creative fatigue, Meta account audit.",
+   "category": "business",
+   "tags": [
+    "ecom"
+   ]
+  },
+  {
+   "name": "userinterface-wiki",
+   "source": "./plugins/userinterface-wiki",
+   "description": "152 UI rules (animation principles, timing, laws of UX, typography, sound) with wrong and right code; reviews report file:line.",
+   "category": "design",
+   "tags": [
+    "web",
+    "ecom"
+   ]
+  }
+ ]
+}

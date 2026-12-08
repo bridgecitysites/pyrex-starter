@@ -43,6 +43,11 @@ change of stage, a fact to remember). Nothing changes until you press Confirm.
   Chrome, wake-word listening uses the browser's speech service; turn it off in Settings, then Voice.
 - Optional keys (Groq, Gemini) for better voice and a backup brain go in Settings → API keys. They stay on this
   PC, outside this folder.
+- Your phone: put your own Pyrex on your own phone with Settings → Phone (four steps, free, about ten minutes).
+  The full guide is `Pyrex on your phone.md`, next to this file. It goes through Tailscale with your own account,
+  so your phone reaches only this PC, and only devices signed in as you can open it.
+- Skills: Browse all skills shows every skill set from the skills library this copy came with, all off until you turn
+  one on (Pyrex checks it first). Add skill takes a GitHub link, or a skill you describe out loud or in words.
 - Updates: Pyrex checks once a day for a new version from whoever shared it, shows what's new, and installs it only
   when you press Update (Settings → Updates). Your profile, boards, money, notes, keys and settings are never touched;
   a Pyrex file you changed by hand is copied to `os/backups/` first.

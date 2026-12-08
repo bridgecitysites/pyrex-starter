@@ -1,0 +1,8 @@
+{
+  "name": "kelpi-meta-ads",
+  "version": "1.0.0",
+  "description": "Kelpi's Meta Ads Growth OS: 16 skills for a paid-social team (brand reader, buyer-language miner, competitor teardown, angle writer, creative director, media buyer that builds everything paused, daily auditor, fatigue detector, budget pacer, pixel check, reports). Instructions only; account skills need a Meta Ads MCP.",
+  "author": { "name": "Kelpi (kelpi.ai)" },
+  "homepage": "https://github.com/kelpi-ai/meta-ads-skills",
+  "license": "MIT"
+}

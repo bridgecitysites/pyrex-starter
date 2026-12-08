@@ -7,6 +7,7 @@ import { ROOT, VAULT, REPOS, repoDir, isStarter } from "./config.mjs";
 import { profile, template, publicProfile } from "./profile.mjs";
 import { books } from "./ledger.mjs";
 import { claudeTokens } from "./usage.mjs";
+import { isClaudeTrouble } from "./engine.mjs";
 
 const read = (p) => { try { return fs.readFileSync(p, "utf8"); } catch { return null; } };
 const readJSON = (p) => { try { return JSON.parse(fs.readFileSync(p, "utf8")); } catch { return null; } };
@@ -67,9 +68,13 @@ export function listSkills(cfg = null) {
 export function latestOutput(skill) {
   const dir = path.join(VAULT, "outputs", skill);
   let files = []; try { files = fs.readdirSync(dir).filter(f => f.endsWith(".md")).sort(); } catch { return null; }
-  if (!files.length) return null;
-  const f = files[files.length - 1];
-  return { skill, file: path.posix.join("outputs", skill, f), date: f.slice(0, 10), text: read(path.join(dir, f)) || "" };
+  // the newest real report: a file that only holds Claude Code's refusal (a usage limit, billing, sign-in) isn't one
+  for (let i = files.length - 1; i >= 0; i--) {
+    const text = read(path.join(dir, files[i])) || "";
+    if (isClaudeTrouble(text.replace(/^---[\s\S]*?---\s*/, "").trim())) continue;
+    return { skill, file: path.posix.join("outputs", skill, files[i]), date: files[i].slice(0, 10), text };
+  }
+  return null;
 }
 
 export function jobHistory() {

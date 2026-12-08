@@ -1,5 +1,5 @@
 // Bumped whenever the HUD and the bridge change together; the HUD compares it with its own and offers a restart.
-export const BUILD = "2026-12-07.1";
+export const BUILD = "2026-12-08.1";
 // THE BRIDGE: one brain for every front door. The HUD (browser app) and the pyrex CLI both talk
 // to it; it routes each request (router.mjs), runs skills (jobs.mjs), opens terminals, speaks and
 // listens (voice.mjs), and writes a receipt of every request into the vault.
@@ -13,7 +13,7 @@ import { loadConfig, saveConfig, OS_DIR, ROOT, VAULT, REPOS, repoDir, isStarter,
 import * as prof from "./profile.mjs";
 import { TEMPLATES, TEMPLATE_RULES } from "./templates.mjs";
 import { BLUEPRINTS, BLUEPRINT_RULES, pickBlueprint, blueprintMap } from "./blueprints.mjs";
-import { detect, openTerminal, gitRun, today, chat, quick, claudeHealth } from "./engine.mjs";
+import { detect, openTerminal, gitRun, today, chat, quick, claudeHealth, isClaudeTrouble } from "./engine.mjs";
 import { snapshot, invalidate, latestOutput, jobHistory, listSkills, directivesFile } from "./state.mjs";
 import { route } from "./router.mjs";
 import { doctor } from "./doctor.mjs";
@@ -26,8 +26,14 @@ import * as builder from "./builder.mjs";
 import * as learn from "./learn.mjs";
 import { ensureCore, coreList, setCore } from "./core.mjs";
 import { updateStatus, checkUpdate, applyUpdate } from "./update.mjs";
+import { phoneStatus, phoneConnect, phoneStop } from "./phone.mjs";
+import { qrSvg } from "./qr.mjs";
+import { shelf, setOn, addFromLink, confirmAdd, removeAdded } from "./shelf.mjs";
+import * as studio from "./studio.mjs";
+import { capture, browserPath, pointAt } from "./shot.mjs";
 import { keysStatus, setKey } from "./keys.mjs";
 import { library } from "./library.mjs";
+import * as lantern from "./lantern.mjs";
 import { brain } from "./brain.mjs";
 import { backupAnswer, backupsReady, think } from "./backup.mjs";
 import { books, booksAction } from "./ledger.mjs";
@@ -51,7 +57,22 @@ const HOSTS = new Set([`localhost:${cfg.port}`, `127.0.0.1:${cfg.port}`]);
 // (it must end in .ts.net) in Settings → Window. The bridge still listens on 127.0.0.1 only; Tailscale forwards
 // HTTPS from his own devices to it, so only devices signed in to his tailnet can reach Pyrex.
 function allowRemote(h) { if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.ts\.net$/.test(h)) return; HOSTS.add(h); HOSTS.add(h + ":443"); ORIGINS.add("https://" + h); }
+function forgetRemote() { for (const h of [...HOSTS]) if (/\.ts\.net(:443)?$/.test(h)) HOSTS.delete(h); for (const o of [...ORIGINS]) if (/\.ts\.net$/.test(o)) ORIGINS.delete(o); }
+// What a phone may do (Dec 7 security pass). A request that came through Tailscale (its Host is the PC's .ts.net
+// name) may read, talk to Pyrex, and confirm the cards Pyrex shows. It may not open terminals, change settings or
+// keys, install updates or skills, restart or stop Pyrex, or publish: those stay at the PC unless the owner turns
+// on "Let my phone do everything" in Settings → Phone. So a lost, unlocked phone can't take over the PC.
+const PHONE_POST = /^\/api\/(ask|chat|voice\/(stt|tts)|books\/[a-z0-9-]+|forge\/orders|build|build\/apply|agents\/blueprint|directives\/toggle|skills\/run|jobs\/[a-z0-9-]+\/(approve|decline|cancel|fix)|learn\/(draft|dismiss)|profile|profile\/suggest|update\/check|refresh)$/;
+const isRemote = (req) => !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(String(req.headers.host || "").toLowerCase());
+// Who is on the phone (Dec 7, second pass). Tailscale Serve tells the bridge which Tailscale account sent each request
+// (Tailscale-User-Login; Serve strips a forged one). Funnel, Tailscale's public-internet mode, never sends it, so a
+// request without it is refused: even if someone switched Funnel on, the internet still couldn't open Pyrex or read
+// its token. And if this PC's Tailscale account is known (phoneLogins, saved when phone access is set up), only that
+// account's devices get in, not a friend's device that the tailnet was shared with.
+const tsLogin = (req) => String(req.headers["tailscale-user-login"] || "").trim().toLowerCase();
+function remoteOk(req) { const u = tsLogin(req); if (!u) return false; const allow = (cfg.phoneLogins || []).map(x => String(x).toLowerCase()); return !allow.length || allow.includes(u); }
 for (const h of cfg.remoteHosts || []) allowRemote(String(h).toLowerCase());
+if ((cfg.remoteHosts || []).length && !(cfg.phoneLogins || []).length) { try { const s = phoneStatus(cfg); if (s.account) { cfg.phoneLogins = [s.account.toLowerCase()]; saveConfig(cfg); } } catch {} }
 const clients = new Set();
 // Security headers (Dec 4 audit): no other site may frame Pyrex (clickjacking onto Approve or Confirm), read its
 // files cross-origin, or open it in a shared window; the page itself may load only its own files.
@@ -105,6 +126,38 @@ function serveStatic(res, pathname) {
   send(res, 200, fs.readFileSync(file), TYPES[path.extname(file)] || "application/octet-stream");
 }
 
+// The Studio's live preview of a business's own files (a website draft, a page, an image): /preview/<pk>/<key>/<path>.
+// The page is walled off: its CSP makes it a sandboxed, unique origin (its scripts can't reach Pyrex's page, token or
+// API), only Pyrex's own page may frame it, and nothing outside the business's folder, in dot-folders or secret-looking
+// files is served. <pk> comes from the token, so other sites can't even guess the address.
+const SHOT_DEVICES = { desktop: { width: 1440, height: 900 }, laptop: { width: 1280, height: 800 }, tablet: { width: 834, height: 1112, mobile: true }, phone: { width: 390, height: 844, mobile: true } };
+const shotCache = new Map();
+const studioKey = (k) => knownRepo(k) && k !== "job-finder";
+const PREVIEW_CSP = "sandbox allow-scripts allow-forms allow-popups; default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; font-src 'self' https: data:; media-src 'self' https: data: blob:; connect-src 'none'; frame-ancestors 'self'; form-action 'none'; base-uri 'self'";
+const STORAGE_SHIM = `<script>try{localStorage.length}catch(e){(function(){function S(){var m=new Map();return{getItem:function(k){return m.has(String(k))?m.get(String(k)):null},setItem:function(k,v){m.set(String(k),String(v))},removeItem:function(k){m.delete(String(k))},clear:function(){m.clear()},key:function(i){return Array.from(m.keys())[i]||null},get length(){return m.size}}}try{Object.defineProperty(window,"localStorage",{value:S(),configurable:true});Object.defineProperty(window,"sessionStorage",{value:S(),configurable:true})}catch(_){}})()}</script>`;
+function servePreview(res, pathname) {
+  const m = /^\/preview\/([a-f0-9]{24})\/([a-z0-9-]{1,40})\/(.*)$/.exec(pathname);
+  if (!m || m[1] !== studio.previewKey(cfg) || !studioKey(m[2])) return send(res, 404, { error: "not found" });
+  let rel; try { rel = decodeURIComponent(m[3]); } catch { return send(res, 400, { error: "bad path" }); }
+  let f = studio.inside(cfg, m[2], rel || "index.html");
+  if (f && fs.existsSync(f) && fs.statSync(f).isDirectory()) f = studio.inside(cfg, m[2], path.posix.join(rel, "index.html"));
+  if (!f || !fs.existsSync(f) || !fs.statSync(f).isFile() || fs.statSync(f).size > 30e6) return send(res, 404, { error: "not found" });
+  const type = TYPES[path.extname(f).toLowerCase()] || ({ ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".htm": "text/html; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".csv": "text/plain; charset=utf-8", ".woff": "font/woff", ".ttf": "font/ttf", ".webm": "video/webm", ".mov": "video/quicktime", ".m4v": "video/mp4", ".mp3": "audio/mpeg" })[path.extname(f).toLowerCase()] || "application/octet-stream";
+  // the sandboxed page has no origin of its own, so its images and styles count as cross-origin requests: allowed here
+  // (the address is still secret); and since it can't use browser storage, it gets an in-memory stand-in so its scripts run
+  const size = fs.statSync(f).size, rg = /^bytes=(\d*)-(\d*)$/.exec(String(res.req && res.req.headers.range || ""));
+  if (rg && /^(video|audio)\//.test(type)) {   // clips: the player asks for pieces so it can seek
+    const start = rg[1] ? Number(rg[1]) : Math.max(0, size - Number(rg[2] || 0)), end = rg[1] && rg[2] ? Math.min(size - 1, Number(rg[2])) : size - 1;
+    if (start >= size || start > end) { res.writeHead(416, { "Content-Range": `bytes */${size}` }); return res.end(); }
+    res.writeHead(206, { "Content-Type": type, "Content-Range": `bytes ${start}-${end}/${size}`, "Accept-Ranges": "bytes", "Content-Length": end - start + 1, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "cross-origin", "Content-Security-Policy": PREVIEW_CSP });
+    return fs.createReadStream(f, { start, end }).pipe(res);
+  }
+  let data = fs.readFileSync(f);
+  if (type.startsWith("text/html")) { const t = data.toString("utf8"); const at = /<head[^>]*>/i.exec(t); data = Buffer.from(at ? t.slice(0, at.index + at[0].length) + STORAGE_SHIM + t.slice(at.index + at[0].length) : STORAGE_SHIM + t); }
+  res.writeHead(200, { "Content-Type": type, "Accept-Ranges": /^(video|audio)\//.test(type) ? "bytes" : "none", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cross-Origin-Resource-Policy": "cross-origin", "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": PREVIEW_CSP });
+  res.end(data);
+}
+
 // ---------- starter edition helpers ----------
 function starterDoc(key, rel) {
   const dir = prof.projectDir(key); if (!dir) return null;
@@ -141,10 +194,14 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname;
   // DNS-rebinding guard: a page that points its own domain at 127.0.0.1 still sends its own Host.
   if (!HOSTS.has(String(req.headers.host || "").toLowerCase())) return send(res, 421, { error: "wrong host" });
+  if (isRemote(req) && !remoteOk(req)) return send(res, 403, { error: "Only this Pyrex's own person's Tailscale devices can open it." });
   try {
     if (p === "/api/ping") return send(res, 200, { ok: true, name: "pyrex", version: 2, build: BUILD });
+    if (p.startsWith("/preview/")) return servePreview(res, p);
     if (!p.startsWith("/api/")) return serveStatic(res, p);
     if (!allowed(req, url)) return send(res, 403, { error: "This only answers Pyrex's own pages on this PC." });
+    if (isRemote(req) && req.method !== "GET" && !cfg.phoneFull && !PHONE_POST.test(p)) return send(res, 403, { ok: false, error: "That can only be done at the PC. (Settings → Phone on the PC can allow it.)" });
+    if (isRemote(req) && !cfg.phoneFull && /^\/api\/(term|keys|starter)/.test(p)) return send(res, 403, { ok: false, error: "That can only be done at the PC." });
 
     if (p === "/api/events") {
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" });
@@ -199,7 +256,7 @@ const server = http.createServer(async (req, res) => {
       if (m[2] === "fix") return send(res, 200, markFix(m[1], b.note));
       return send(res, 200, decide(cfg, m[1], m[2] === "approve" ? "approve" : "decline"));
     }
-    // the Workstation (business.mjs): every business from its own repo, a read-only doc viewer, the map's pins
+    // the Watchfire (business.mjs): every business from its own repo, a read-only doc viewer, the map's pins
     if (p === "/api/biz" && req.method === "GET") {
       const fresh = url.searchParams.get("fresh") === "1";
       if (isStarter()) return send(res, 200, prof.projects(books, fresh));
@@ -247,7 +304,52 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/learn/draft" && req.method === "POST") { const b = await json(req); return send(res, 200, await learn.draft(cfg, String(b.id || ""))); }
     if (p === "/api/learn/create" && req.method === "POST") { const b = await json(req); const r = learn.create(b.skill || {}, b.id); if (r.ok) receipt({ kind: "skill-learned", name: r.name, via: "hud button" }); return send(res, r.ok ? 200 : 400, r); }
     if (p === "/api/learn/dismiss" && req.method === "POST") { const b = await json(req); return send(res, 200, learn.dismiss(b.id)); }
+    // ---------- the skill shelf: the whole skills library, each set on or off; Add skill (shelf.mjs) ----------
+    if (p === "/api/shelf" && req.method === "GET") return send(res, 200, shelf(cfg));
+    if (p === "/api/shelf/set" && req.method === "POST") { const b = await json(req); const r = setOn(cfg, String(b.name || ""), b.on !== false, b.override === true); if (r.ok) { receipt({ kind: "skill-set", name: b.name, on: b.on !== false, via: "hud button" }); invalidate(); } return send(res, r.ok || r.needsOverride ? 200 : 400, r); }
+    if (p === "/api/shelf/link" && req.method === "POST") { const b = await json(req); return send(res, 200, addFromLink(b.url)); }
+    if (p === "/api/shelf/link/confirm" && req.method === "POST") { const b = await json(req); const r = confirmAdd(b.token, b.override === true); if (r.ok) { receipt({ kind: "skill-added", skills: r.skills, via: "hud button" }); invalidate(); } return send(res, 200, r); }
+    if (p === "/api/shelf/remove" && req.method === "POST") { const b = await json(req); const r = removeAdded(String(b.name || "")); if (r.ok) invalidate(); return send(res, 200, r); }
+    if (p === "/api/skills/describe" && req.method === "POST") { const b = await json(req); return send(res, 200, await learn.describe(cfg, b.text)); }
     // ---------- core skills: always installed (core.mjs) ----------
+    // ---------- Pyrex on your phone (phone.mjs): set up from Settings → Phone, at the PC ----------
+    { const sh = /^\/api\/studio\/([a-z0-9-]{1,40})\/shot$/.exec(p);   // a full-page picture of a draft, at a device width (shot.mjs)
+      if (sh && req.method === "GET") {
+        const key = sh[1], index = String(url.searchParams.get("path") || ""), dev = SHOT_DEVICES[url.searchParams.get("dev")] || SHOT_DEVICES.desktop;
+        if (!studioKey(key) || !/\.html?$/i.test(index) || !studio.inside(cfg, key, index)) return send(res, 404, { ok: false, error: "Nothing to picture there." });
+        if (!browserPath()) return send(res, 501, { ok: false, error: "No Edge or Chrome on this PC for whole-page pictures." });
+        const st = studio.stamp(cfg, key, index), ck = `${key}|${index}|${url.searchParams.get("dev")}`;
+        let c = shotCache.get(ck);
+        if (!c || c.stamp !== st) {
+          try { const r = await capture(`http://127.0.0.1:${cfg.port}/preview/${studio.previewKey(cfg)}/${key}/${index.split("/").map(encodeURIComponent).join("/")}`, dev);
+            const prev = c ? { jpeg: c.jpeg, w: c.w, h: c.h, at: c.at } : null;   // the picture before this change, for Before and after
+            c = { stamp: st, ...r, at: Date.now(), prev }; shotCache.set(ck, c); if (shotCache.size > 40) shotCache.delete(shotCache.keys().next().value); }
+          catch (e) { return send(res, 502, { ok: false, error: "Couldn't take the picture: " + String(e.message || e).slice(0, 200) }); }
+        }
+        if (url.searchParams.get("before") === "1") { if (!c.prev) return send(res, 404, { ok: false, error: "No earlier picture yet: it appears after the next change." }); c = { ...c.prev, stamp: c.stamp }; }
+        res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "no-store", ...SECURITY_HEADERS, "X-Page-Width": String(c.w), "X-Page-Height": String(c.h), "X-Shot-At": String(c.at) });
+        return res.end(c.jpeg);
+      } }
+    { const pm = /^\/api\/studio\/([a-z0-9-]{1,40})\/point$/.exec(p);   // point and tell: what's at this spot on the page?
+      if (pm && req.method === "GET") {
+        const key = pm[1], index = String(url.searchParams.get("path") || ""), dev = SHOT_DEVICES[url.searchParams.get("dev")] || SHOT_DEVICES.desktop;
+        if (!studioKey(key) || !/\.html?$/i.test(index) || !studio.inside(cfg, key, index)) return send(res, 404, { ok: false, error: "Nothing to point at there." });
+        if (!browserPath()) return send(res, 501, { ok: false, error: "No Edge or Chrome on this PC." });
+        try { const r = await pointAt(`http://127.0.0.1:${cfg.port}/preview/${studio.previewKey(cfg)}/${key}/${index.split("/").map(encodeURIComponent).join("/")}`, dev, Number(url.searchParams.get("x")), Number(url.searchParams.get("y")));
+          return send(res, 200, { ok: !!r, ...(r || { error: "Nothing there." }) }); }
+        catch (e) { return send(res, 502, { ok: false, error: String(e.message || e).slice(0, 200) }); }
+      } }
+    { const sm = /^\/api\/studio\/([a-z0-9-]{1,40})(?:\/(changes|file))?$/.exec(p);   // the Studio: what can be watched, what changed, a file to show
+      if (sm && req.method === "GET") {
+        if (!studioKey(sm[1])) return send(res, 404, { ok: false, error: "No studio for that." });
+        if (!sm[2]) return send(res, 200, studio.studio(cfg, sm[1]));
+        if (sm[2] === "changes") return send(res, 200, studio.changes(cfg, sm[1], url.searchParams.get("since")));
+        return send(res, 200, studio.file(cfg, sm[1], url.searchParams.get("path")));
+      } }
+    if (p === "/api/phone" && req.method === "GET") { const s = phoneStatus(cfg); return send(res, 200, { ...s, full: !!cfg.phoneFull, qr: s.url ? qrSvg(s.url) : null, port: cfg.port }); }
+    if (p === "/api/phone/connect" && req.method === "POST") { if (isRemote(req)) return send(res, 403, { ok: false, error: "Set this up at the PC." }); const r = await phoneConnect(cfg, allowRemote, saveConfig); if (r.ok) receipt({ kind: "phone-on", via: "hud button" }); return send(res, 200, { ...r, qr: r.ok && r.url ? qrSvg(r.url) : null }); }
+    if (p === "/api/phone/stop" && req.method === "POST") { if (isRemote(req)) return send(res, 403, { ok: false, error: "Turn this off at the PC." }); const r = phoneStop(cfg, saveConfig); forgetRemote(); receipt({ kind: "phone-off", via: "hud button" }); return send(res, 200, r); }
+    if (p === "/api/phone/full" && req.method === "POST") { if (isRemote(req)) return send(res, 403, { ok: false, error: "Change this at the PC." }); const b = await json(req); cfg.phoneFull = b.on === true; saveConfig(cfg); receipt({ kind: "phone-full", on: cfg.phoneFull, via: "hud button" }); return send(res, 200, { ok: true, full: cfg.phoneFull }); }
     // ---------- updates: a shared Pyrex gets new versions from the owner's update repo (update.mjs) ----------
     if (p === "/api/update" && req.method === "GET") return send(res, 200, updateStatus());
     if (p === "/api/update/check" && req.method === "POST") return send(res, 200, checkUpdate());
@@ -262,13 +364,19 @@ const server = http.createServer(async (req, res) => {
         draft = String(g.stdout || "").split("\n").filter(l => l.trim() && !/^(pyrex|jarvis): vault/.test(l)).map(l => l.replace(/^(pyrex|jarvis):\s*/, "")).map(l => l[0].toUpperCase() + l.slice(1)).slice(0, 15); }
       return send(res, 200, { repo: rel.repo || "", last, draft, build: BUILD, zip: fs.existsSync(path.join(ROOT, "dist", "Pyrex-Starter.zip")) ? path.join(ROOT, "dist", "Pyrex-Starter.zip") : null });
     }
+    if (p === "/api/starter/repo" && req.method === "POST") {   // remember the update repo (make_starter.py reads it)
+      const b = await json(req), repo = String(b.repo || "").trim(), f = path.join(ROOT, "tools", "starter-release.json");
+      if (repo && (!/^https:\/\/(github\.com|gitlab\.com|codeberg\.org)\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?(\.git)?\/?$/.test(repo) || /bridgecitysites\/jarvis/i.test(repo))) return send(res, 400, { ok: false, error: "Use an https GitHub, GitLab or Codeberg repo made for the starter (not your own Pyrex's repo)." });
+      let rel = {}; try { rel = JSON.parse(fs.readFileSync(f, "utf8")); } catch {}
+      rel.repo = repo; fs.writeFileSync(f, JSON.stringify(rel, null, 2) + "\n"); return send(res, 200, { ok: true, repo });
+    }
     if ((p === "/api/starter/publish" || p === "/api/starter/build") && req.method === "POST") {
       const b = await json(req), args = [path.join(ROOT, "tools", "make_starter.py")];
       const repo = String(b.repo || "").trim();
       if (repo) { if (!/^https:\/\/(github\.com|gitlab\.com|codeberg\.org)\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?(\.git)?\/?$/.test(repo)) return send(res, 400, { ok: false, error: "The update repo must be an https GitHub, GitLab or Codeberg address." }); args.push("--repo", repo); }
       if (p === "/api/starter/publish") { args.push("--publish"); for (const n of (Array.isArray(b.notes) ? b.notes : []).map(x => String(x).replace(/[\r\n]+/g, " ").trim()).filter(Boolean).slice(0, 20)) args.push("--notes", n.slice(0, 300)); }
       const py = cfg.voice.python || (process.platform === "win32" ? "py" : "python3");
-      const r = await new Promise((done) => { const c = spawn(py, args, { cwd: ROOT, windowsHide: true }); let out = ""; c.stdout.on("data", d => out += d); c.stderr.on("data", d => out += d);
+      const r = await new Promise((done) => { const c = spawn(py, [...args, "--library", repoDir(cfg, "skills-library")], { cwd: ROOT, windowsHide: true, env: { ...process.env, PYREX_NODE: process.execPath } }); let out = ""; c.stdout.on("data", d => out += d); c.stderr.on("data", d => out += d);
         const t = setTimeout(() => { c.kill(); done({ code: -1, out: out + "\nStopped after 5 minutes." }); }, 300000); c.on("close", code => { clearTimeout(t); done({ code, out }); }); c.on("error", e => { clearTimeout(t); done({ code: -1, out: "Couldn't start Python (" + e.message + "). Install Python 3, or set it in Settings → Voice." }); }); });
       receipt({ kind: p.endsWith("publish") ? "starter-publish" : "starter-build", ok: r.code === 0, via: "hud button" });
       return send(res, r.code === 0 ? 200 : 400, { ok: r.code === 0, output: r.out.slice(-3000), error: r.code === 0 ? null : (r.out.trim().split("\n").pop() || "That didn't work.") });
@@ -324,7 +432,8 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/vault/outputs" && req.method === "GET") {
       const dir = path.join(VAULT, "outputs"); const out = [];
       for (const s of fs.existsSync(dir) ? fs.readdirSync(dir).filter(d => fs.statSync(path.join(dir, d)).isDirectory()) : []) for (const f of fs.readdirSync(path.join(dir, s)).filter(f => f.endsWith(".md")).sort().reverse().slice(0, 5)) {
-        let mtime = null; try { mtime = fs.statSync(path.join(dir, s, f)).mtime.toISOString(); } catch {}
+        let mtime = null, text = ""; try { mtime = fs.statSync(path.join(dir, s, f)).mtime.toISOString(); text = fs.readFileSync(path.join(dir, s, f), "utf8").slice(0, 2000); } catch {}
+        if (isClaudeTrouble(text.replace(/^---[\s\S]*?---\s*/, "").trim())) continue;   // Claude's refusal saved before Dec 7, not a document
         out.push({ skill: s, file: `outputs/${s}/${f}`, mtime });
       }
       return send(res, 200, out.sort((a, b) => String(b.mtime).localeCompare(String(a.mtime))).slice(0, 40));
@@ -403,11 +512,22 @@ const server = http.createServer(async (req, res) => {
       if (!RULES[k]) return send(res, 400, { ok: false, error: "That setting can't be changed here." });
       const val = RULES[k](v); if (val === null) return send(res, 400, { ok: false, error: "That value isn't allowed for " + k + "." });
       cfg[k] = val; saveConfig(cfg); receipt({ kind: "setting", key: k, value: val, via: "hud settings" }); invalidate();
-      if (k === "remoteHosts") for (const h of val) allowRemote(h);
+      if (k === "remoteHosts") { forgetRemote(); for (const h of val) allowRemote(h); cfg.phoneLogins = []; if (val.length) { try { const ps = phoneStatus(cfg); if (ps.account) cfg.phoneLogins = [ps.account.toLowerCase()]; } catch {} } saveConfig(cfg); }
       return send(res, 200, { ok: true, key: k, value: val, restart: ["hudScreen", "hotkey"].includes(k) });
     }
     if (p === "/api/brain" && req.method === "GET") return send(res, 200, brain(cfg, url.searchParams.has("fresh")));
     if (p === "/api/library" && req.method === "GET") return send(res, 200, library(cfg, url.searchParams.has("fresh")));
+    // THE LANTERN (lantern.mjs): find, keep and make skills. Reads are open to the page; every write is the owner's button press.
+    if (p === "/api/lantern" && req.method === "GET") return send(res, 200, lantern.overview(cfg));
+    if (p === "/api/lantern/shelf" && req.method === "GET") { const g = (k) => String(url.searchParams.get(k) || ""); return send(res, 200, lantern.searchShelf(cfg, g("q"), { status: g("status"), biz: g("biz"), stage: g("stage"), limit: Math.min(200, Number(g("limit")) || 60) })); }
+    if (p === "/api/lantern/web" && req.method === "GET") return send(res, 200, await lantern.searchWeb(cfg, String(url.searchParams.get("q") || "")));
+    if (p === "/api/lantern/hunts" && req.method === "GET") return send(res, 200, lantern.hunts(cfg));
+    if (p === "/api/lantern/hunt" && req.method === "POST") { const b = await json(req); return send(res, 200, lantern.startHunt(cfg, b.q, "lantern button")); }
+    if (p === "/api/lantern/decisions" && req.method === "GET") return send(res, 200, lantern.decisions(cfg));
+    if (p === "/api/lantern/decide" && req.method === "POST") { const b = await json(req); const r = lantern.decide(cfg, b); return send(res, r.ok ? 200 : 400, r); }
+    if (p === "/api/lantern/rounds" && req.method === "GET") return send(res, 200, lantern.rounds(cfg, url.searchParams.has("fresh")));
+    if (p === "/api/lantern/rounds" && req.method === "POST") { const b = await json(req); const r = lantern.roundAction(cfg, b); if (r.ok) invalidate(); return send(res, 200, r); }
+    if (p === "/api/lantern/scan" && req.method === "POST") { const b = await json(req); const r = addFromLink(b.url); receipt({ kind: "lantern-scan", url: String(b.url || "").slice(0, 300), ok: !!r.ok, via: "lantern button" }); return send(res, 200, r); }
     if (p === "/api/keys" && req.method === "GET") return send(res, 200, keysStatus());
     if (p === "/api/voice/prefs" && req.method === "POST") {   // which Gemini voice Pyrex speaks with
       const b = await json(req);

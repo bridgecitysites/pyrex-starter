@@ -71,7 +71,7 @@
     save({}); document.documentElement.style.removeProperty("--side");
     for (const el of document.querySelectorAll(SEL)) { el.style.height = ""; el.style.flex = ""; el.style.minHeight = ""; el.classList.remove("sized"); }
   }
-  // the Workstation and the Forge redraw their boxes: size them again when they do
+  // the Watchfire and the Forge redraw their boxes: size them again when they do
   let t = 0; new MutationObserver(() => { clearTimeout(t); t = setTimeout(apply, 120); }).observe(document.body, { childList: true, subtree: true });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && editing) edit(false); });
 

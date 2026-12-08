@@ -1,0 +1,10 @@
+{
+  "name": "shopify-theme-audit",
+  "version": "1.0.0",
+  "description": "Reads a Shopify theme's files and scores it out of 100 on speed, Core Web Vitals, accessibility, conversion, SEO and AI-search readiness, with the file, line and Liquid fix for each issue. Copied at df4992f.",
+  "homepage": "https://github.com/tanujrajputdev/shopify-theme-audit-skill/tree/df4992fc13da0ba3073322dccd57ce8f6834a11b",
+  "author": {
+    "name": "Tanuj Rajput",
+    "url": "https://github.com/tanujrajputdev"
+  }
+}

@@ -49,3 +49,13 @@ SOFTWARE.
 | humanizer | github.com/blader/humanizer | 8c307f367c91bd974002f10f2be2965d642c13df | MIT (LICENSE in folder) |
 | claude-md-improver | github.com/anthropics/claude-plugins-official `plugins/claude-md-management` | 5f07a0a7df167885abcea9e612a338d33dc6992f | Apache-2.0 (LICENSE in folder) |
 | claude-automation-recommender | github.com/anthropics/claude-plugins-official `plugins/claude-code-setup` | 5f07a0a7df167885abcea9e612a338d33dc6992f | Apache-2.0 (LICENSE in folder) |
+
+## QR code generator (Kazuhiko Arase, via qrcode-terminal)
+
+- **Used in:** `os/bridge/vendor/qrcode/` (loaded by `os/bridge/qr.mjs` to draw the phone-link QR code in Settings → Phone).
+- **Source:** npm `qrcode-terminal` 0.12.0 (https://github.com/gtanner/qrcode-terminal), `vendor/QRCode/`, which carries Kazuhiko Arase's QR Code generator.
+- **Licence:** the QR generator is MIT (Copyright (c) 2009 Kazuhiko Arase); qrcode-terminal is Apache-2.0. The licence text is in `os/bridge/vendor/qrcode/LICENSE-qrcode-terminal`; the MIT notice is in the header of `index.js`.
+
+## Skills library bundle (starter only, os/library/)
+
+- The starter edition ships a copy of the owner's approved skills library sets (built by `tools/make_starter.py`, minus `librarian`, `rnd` and `exec-team`). Each set keeps its own LICENSE and NOTICE files; `os/library/catalog.json` names where each came from. Nothing in it is switched on until the user turns it on in Browse all skills, after the scan.

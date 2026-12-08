@@ -1,4 +1,4 @@
-// Fold any box (owner, Dec 4): every panel and card gets the fold switch the Workstation's business rows have.
+// Fold any box (owner, Dec 4): every panel and card gets the fold switch the Watchfire's business rows have.
 // A folded box shows only its title bar; the choice is remembered per box (in this window's own storage).
 (function () {
   const KEY = "pyrex.folds";

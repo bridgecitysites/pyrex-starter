@@ -1,0 +1,10 @@
+{
+  "name": "skillspector",
+  "version": "1.0.0",
+  "description": "NVIDIA's skill-inspector: decide whether an agent skill is safe to install, from a SkillSpector scan plus a read of its source.",
+  "author": {
+    "name": "NVIDIA",
+    "url": "https://github.com/NVIDIA/SkillSpector"
+  },
+  "homepage": "https://github.com/NVIDIA/SkillSpector"
+}

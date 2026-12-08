@@ -1,0 +1,443 @@
+// THE STUDIO (owner, Dec 7): watch the work on a business happen, and talk to it, in one place.
+// In the Watchfire, each business's first tab. Left: the live square. For a business with website drafts it shows the
+// draft as a real page, reloaded every time a file in it changes; "Follow" jumps to whichever draft Claude is touching.
+// For other work it shows the file being written as it changes (markdown, a page, a script, an image), with a feed of
+// what changed. Right: a real Claude Code session in that business's folder (the terminal, docked here), and a talk
+// bar: what the owner types or says is sent to that session as his own message. Claude Code then works under the
+// business's own CLAUDE.md and asks before anything risky, in the terminal, where the owner answers.
+// The preview is walled off (bridge: /preview, sandboxed CSP), so a draft page's scripts can't touch Pyrex.
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TOKEN = document.querySelector('meta[name="pyrex-token"]').content;
+const jget = (p) => fetch(p, { headers: { "x-pyrex-token": TOKEN } }).then(r => r.json());
+const jpost = (p, b = {}) => fetch(p, { method: "POST", headers: { "x-pyrex-token": TOKEN, "content-type": "application/json" }, body: JSON.stringify(b) }).then(r => r.json());
+const HUD = () => window.pyrexHUD || {};
+const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const ago = (ms) => { const s = Math.round((Date.now() - ms) / 1000); return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s / 60)}m ago` : new Date(ms).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
+const termHome = document.createComment("terminal home (studio)");
+
+let S = null, key = null, since = 0, timer = 0, view = null, follow = true;   // view: { kind: "site", dir, index } | { kind: "file", path }
+
+export function html(b) {
+  return `<div class="wstudio" data-studio="${esc(b.key)}">
+    <section class="st-live">
+      <div class="st-bar"><span class="st-dot" aria-hidden="true"></span><b class="st-title">Live</b>
+        <select class="st-pick" aria-label="What to watch"></select>
+        <label class="st-follow" title="Jump to whatever Claude is changing"><input type="checkbox" data-stfollow ${store("pyrex.studio.follow") === false ? "" : "checked"}> Follow</label>
+        <button type="button" class="mini" data-streload>Reload</button>
+        <span class="st-state" aria-live="polite">Opening…</span></div>
+      <div class="st-view"><p class="wmuted">Looking at ${esc(b.name)}'s files…</p></div>
+      <ul class="st-feed" aria-label="What changed"></ul>
+    </section>
+    <section class="st-side">
+      <div class="st-term" id="studioterm"></div>
+      <form class="st-talk" autocomplete="off">
+        <input type="text" placeholder="Tell Claude what to build or change in ${esc(b.name)}…" aria-label="Message to Claude Code in ${esc(b.name)}">
+        <button type="button" class="icon st-mic" title="Talk (press again to stop)" aria-label="Talk">🎙</button>
+        <button type="submit" class="btn yes">Send</button>
+      </form>
+      <p class="st-note wmuted">Goes to the Claude Code session above, as your own message. It works under ${esc(b.name)}'s own rules and asks you in the session before anything risky.</p>
+    </section></div>`;
+}
+
+// ---------- mount / release ----------
+export async function mount(b) {
+  release();
+  key = b.key; follow = store("pyrex.studio.follow") !== false; view = store("pyrex.studio.view." + key);
+  const root = $(`.wstudio[data-studio="${key}"]`); if (!root) return;
+  root.addEventListener("change", onChange); root.addEventListener("click", onClick); $(".st-talk", root).addEventListener("submit", onTalk);
+  await refresh(true);
+  await dock();
+  clearInterval(timer); timer = setInterval(poll, 1500);
+}
+// put the live terminals back where they live and stop watching (called before the Watchfire redraws or closes)
+export function release() {
+  clearInterval(timer); timer = 0; key = null; fitted = false; document.body.classList.remove("studio-big");
+  const d = $("#termdrawer"); if (d && termHome.parentNode && d.closest(".wstudio")) { d.classList.remove("docked", "studio"); termHome.after(d); if (HUD().drawer) HUD().drawer(false); }
+}
+async function dock() {
+  const box = $("#studioterm"), d = $("#termdrawer"); if (!box || !d) return;
+  const tabs = await jget("/api/term").catch(() => null);
+  const mine = tabs && tabs.tabs ? tabs.tabs.filter(t => t.repo === key && !t.ended).pop() : null;
+  if (!tabs || !tabs.available || !tabs.available.ok) { box.innerHTML = `<p class="wmuted">Terminals inside the window aren't set up on this PC yet (the installer's terminal step). The live square still works; use the Forge or "Open Claude Code here" to work.</p>`; return; }
+  if (!mine) { box.innerHTML = `<div class="st-start"><p>No Claude Code session is open in this business yet.</p><button type="button" class="btn yes" data-ststart>Start Claude Code here</button></div>`; return; }
+  box.innerHTML = ""; if (!termHome.parentNode) d.before(termHome); box.append(d); d.classList.add("docked", "studio"); d.hidden = false;
+  if (HUD().selectTab) HUD().selectTab(mine.id);
+  requestAnimationFrame(() => HUD().fit && HUD().fit());
+  return mine.id;
+}
+async function session(startIfNone) {
+  const tabs = await jget("/api/term").catch(() => null);
+  const mine = tabs && tabs.tabs ? tabs.tabs.filter(t => t.repo === key && !t.ended).pop() : null;
+  if (mine) return mine.id;
+  if (!startIfNone || !HUD().startSession) return null;
+  const id = await HUD().startSession(key, ""); await dock(); return id;
+}
+
+// ---------- what to show ----------
+// view: { kind: "site", dir, index, pages } a website draft, every page of it | { kind: "board" } everything the business
+// makes, as cards | { kind: "file", path } one file, as it's written
+const siteView = (st) => ({ kind: "site", dir: st.dir, index: st.index, pages: st.pages && st.pages.length ? st.pages : [st.index] });
+async function refresh(first) {
+  const k = key; const r = await jget(`/api/studio/${k}`).catch(() => null); if (k !== key) return;
+  if (!r || !r.ok) { setState((r && r.error) || "Couldn't read the files."); return; }
+  S = r; if (first) since = r.now;
+  const ok = view && (view.kind === "board" || (view.kind === "site" && r.sites.some(s => s.dir === view.dir)) || (view.kind === "file" && r.recent.some(f => f.path === view.path)));
+  if (!ok) view = r.sites.length ? siteView(r.sites[0]) : r.board.length ? { kind: "board" } : r.recent.length ? { kind: "file", path: r.recent[0].path } : null;
+  else if (view.kind === "site") view = siteView(r.sites.find(s => s.dir === view.dir));
+  picker(); feed(r.recent.slice(0, 14)); show(); setState("Live · watching for changes");
+}
+function picker() {
+  const sel = $(".st-pick"); if (!sel || !S) return;
+  const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? "selected" : ""}>${esc(label)}</option>`;
+  sel.innerHTML = (S.board.length ? opt("board:", "Everything, as a board", view && view.kind === "board") : "")
+    + (S.sites.length ? `<optgroup label="Websites (every page)">${S.sites.map(s => opt("site:" + s.dir, `${s.dir || "(the main page)"}${s.pages && s.pages.length > 1 ? ` · ${s.pages.length} pages` : ""}`, view && view.kind === "site" && view.dir === s.dir)).join("")}</optgroup>` : "")
+    + `<optgroup label="One file">${S.recent.slice(0, 20).map(f => opt("file:" + f.path, f.path, view && view.kind === "file" && view.path === f.path)).join("")}</optgroup>`;
+}
+function feed(list) {
+  const ul = $(".st-feed"); if (!ul) return;
+  ul.innerHTML = list.map(f => `<li><button type="button" class="link" data-stfile="${esc(f.path)}">${esc(f.path)}</button><time>${esc(ago(f.mtime))}</time></li>`).join("") || '<li class="wmuted">No files yet.</li>';
+}
+const previewURL = (rel) => `/preview/${S.pk}/${key}/${rel.split("/").map(encodeURIComponent).join("/")}`;
+const vkey = () => !view ? "" : view.kind === "site" ? "site:" + view.dir : view.kind === "board" ? "board" : "file:" + view.path;
+async function show(reloadOnly) {
+  const box = $(".st-view"); if (!box || !S) return;
+  store("pyrex.studio.view." + key, view);
+  if (!view) { box.innerHTML = `<div class="st-empty"><p>Nothing to show yet.</p><p class="wmuted">Ask Claude to start something on the right, and it appears here as it's written.</p></div>`; return; }
+  const htmlFile = view.kind === "file" && /\.html?$/i.test(view.path);
+  if (view.kind === "site" || view.kind === "board" || htmlFile) {
+    const v = htmlFile ? { kind: "site", dir: "", index: view.path, pages: [view.path] } : view;
+    if (reloadOnly && box.querySelector(".st-canvas") && box.dataset.v === vkey()) { refreshCanvas(box, v, reloadOnly); return; }
+    if (box.dataset.v !== vkey()) { fitted = false; heights = {}; for (const u of Object.values(shotURLs)) URL.revokeObjectURL(u); shotURLs = {}; box.dataset.autofit = "1"; pins = []; }
+    box.dataset.v = vkey(); canvas(box, v);
+    return;
+  }
+  const src = previewURL(view.path);
+  if (/\.(png|jpe?g|gif|webp|svg)$/i.test(view.path)) { box.innerHTML = `<div class="st-img"><img alt="${esc(view.path)}" src="${esc(src)}?v=${Date.now()}"></div>`; return; }
+  if (/\.(mp4|webm|mov|m4v)$/i.test(view.path)) { box.innerHTML = `<div class="st-img"><video src="${esc(src)}" controls playsinline></video></div>`; return; }
+  const r = await jget(`/api/studio/${key}/file?path=${encodeURIComponent(view.path)}`).catch(() => null);
+  if (!r || !r.ok) { box.innerHTML = `<p class="wmuted">${esc((r && r.error) || "Couldn't read it.")}</p>`; return; }
+  const top = box.scrollTop, atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+  const body = /\.(md|markdown)$/i.test(r.path) && window.pyrexMD ? `<div class="st-doc md">${window.pyrexMD(r.text)}</div>` : `<pre class="st-code">${esc(r.text)}</pre>`;
+  box.innerHTML = `<div class="st-file"><p class="st-path">${S.board.length ? `<button type="button" class="mini" data-stboard>← Board</button> ` : ""}${esc(r.path)} <small>${esc(ago(r.mtime))}${r.cut ? " · first 400 KB" : ""}</small></p>${body}</div>`;
+  box.scrollTop = reloadOnly && atEnd ? box.scrollHeight : top;   // keep following the end while it's being written
+}
+
+// ---------- the canvas (owner, Dec 7): see the work as a whole, like stepping back from a wall of posters ----------
+// One zoomable, draggable canvas for every business, like Figma, Blender, Obsidian Canvas or Shopify's store canvas:
+//   a website: EVERY page of the draft, each as a full-page picture per device (Desktop 1440, Phone 390…), taken by a
+//     headless Edge on this PC and retaken whenever the draft changes; or Live, the same pages as clickable frames.
+//     Point (📍): click any spot on a picture and Pyrex names what's there ("the heading “Services”") and starts your
+//     message with it. Before: flick to the picture from before the last change and back, to see what moved.
+//   a board (marketing, e-commerce, clipping, R&D…): everything the business makes, as cards grouped by folder: notes
+//     and plans rendered, with lines for the links between them; pictures (in a feed-post frame when they're ads, the
+//     caption from a note with the same name, cut where feeds cut it); clips in a phone frame with the platform's safe
+//     zones; pages as pictures. What's being written glows; Follow moves to it.
+// Drag to move, the wheel to move up and down, Ctrl + wheel (or + and -) to zoom at the pointer, double-click to zoom in.
+const DEVICES = [["desktop", "Desktop", 1440, 900], ["laptop", "Laptop", 1280, 800], ["tablet", "Tablet", 834, 1112], ["phone", "Phone", 390, 844]];
+const GAP = 140, PAGE_GAP = 360, PAD = 34, TOP = 34, COL = 620, COL_GAP = 200, CARD_GAP = 70;
+let cam = { z: 0.3, x: 40, y: 60 }, fitted = false, heights = {}, shotURLs = {}, boards = [], pins = [], pointing = false, before = false;
+const shown = () => { const d = store("pyrex.studio.devices"); return Array.isArray(d) && d.length ? d : ["desktop", "phone"]; };
+const mode = () => store("pyrex.studio.canvas") === "live" ? "live" : "whole";
+const pageName = (p) => p.split("/").pop().replace(/\.html?$/i, "");
+const AD = () => key === "marketing" || /ads?|creative|campaign/i.test(key);   // pictures framed as feed posts
+
+function siteLayout(v) {
+  const out = []; let x = 0;
+  for (const pg of v.pages) {
+    for (const [id, name, w, h] of DEVICES.filter(d => shown().includes(d[0]))) {
+      const k = pg + "|" + id; out.push({ id: k, kind: "shot", page: pg, dev: id, name: v.pages.length > 1 ? `${pageName(pg)} · ${name}` : name, w, h: mode() === "whole" ? (heights[k] || h) : h, x, y: 0 });
+      x += w + GAP;
+    }
+    x += PAGE_GAP - GAP;
+  }
+  return out;
+}
+function boardLayout() {
+  // each folder is a block of cards (a small masonry of 1 to 4 columns); the blocks are packed in rows so the whole
+  // board comes out roughly as wide as a screen, not one long strip
+  const groups = new Map();
+  for (const it of S.board) { const g = it.path.includes("/") ? it.path.split("/")[0] : "(top)"; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(it); }
+  const blocks = [...groups.entries()].sort((a, b) => Math.max(...b[1].map(i => i.mtime)) - Math.max(...a[1].map(i => i.mtime))).map(([g, items]) => {
+    items = items.slice(0, 30); const cols = Math.max(1, Math.min(4, Math.round(Math.sqrt(items.length / 1.4)))), hs = Array(cols).fill(0), cards = [];
+    for (const it of items) {
+      const portrait = it.kind === "video" && !/landscape|16x9|wide/i.test(it.path), id = "b|" + it.path;
+      const w = it.kind === "video" ? (portrait ? 405 : COL) : COL, h = heights[id] || (it.kind === "doc" ? 560 : it.kind === "video" ? (portrait ? 720 : 350) : it.kind === "page" ? 900 : 640);
+      const c = hs.indexOf(Math.min(...hs)); cards.push({ id, kind: it.kind, item: it, name: it.title, w, h, dx: c * (COL + CARD_GAP), dy: hs[c] }); hs[c] += h + CARD_GAP;
+    }
+    return { g, cards, w: cols * COL + (cols - 1) * CARD_GAP, h: Math.max(...hs) };
+  });
+  const area = blocks.reduce((a, b) => a + (b.w + COL_GAP) * (b.h + 160), 0), target = Math.max(COL * 2, Math.sqrt(area * 1.8));
+  const out = []; let x = 0, y = 0, row = 0;
+  for (const b of blocks) {
+    if (x > 0 && x + b.w > target) { x = 0; y += row + 220; row = 0; }
+    out.push({ id: "group:" + b.g, kind: "group", name: b.g === "(top)" ? "Top folder" : b.g, w: b.w, h: 1, x, y: y - 20 });
+    for (const c of b.cards) out.push({ ...c, x: x + c.dx, y: y + c.dy });
+    x += b.w + COL_GAP; row = Math.max(row, b.h);
+  }
+  return out;
+}
+const layoutFor = (v) => v.kind === "board" ? boardLayout() : siteLayout(v);
+function canvas(box, v) {
+  boards = layoutFor(v);
+  const live = v.kind === "site" && mode() === "live";
+  box.innerHTML = `<div class="st-canvas${pointing ? " pointing" : ""}" tabindex="0" aria-label="The work on a canvas. Drag to move, Ctrl and the wheel to zoom.">
+      <div class="st-world"><svg class="st-links" aria-hidden="true"></svg>${boards.map(b => boardHTML(b, live)).join("")}${pins.map(pinHTML).join("")}</div>
+    </div>
+    <div class="st-tools" role="toolbar" aria-label="View">
+      ${v.kind === "site" ? `<span class="st-seg">${[["whole", "Whole page"], ["live", "Live (click it)"]].map(([k, n]) => `<button type="button" class="mini" data-stcanvas="${k}" aria-pressed="${mode() === k}">${n}</button>`).join("")}</span>
+      <span class="st-seg">${DEVICES.map(([id, name]) => `<button type="button" class="mini" data-stdev="${id}" aria-pressed="${shown().includes(id)}">${name}</button>`).join("")}</span>
+      ${mode() === "whole" ? `<span class="st-seg"><button type="button" class="mini" data-stpoint aria-pressed="${pointing}" title="Click a spot on a page: Pyrex names it and starts your message with it">📍 Point</button><button type="button" class="mini" data-stbefore aria-pressed="${before}" title="Flick to the pictures from before the last change">Before</button></span>` : ""}`
+      : `<span class="st-seg"><button type="button" class="mini" data-stsafe aria-pressed="${store("pyrex.studio.safe") !== false}" title="Show where TikTok, Reels and Shorts put their buttons and captions">Safe zones</button></span>`}
+      <span class="st-seg"><button type="button" class="mini" data-stzoom="out" aria-label="Zoom out">−</button><b class="st-pct"></b><button type="button" class="mini" data-stzoom="in" aria-label="Zoom in">+</button>
+        <button type="button" class="mini" data-stzoom="fit">Fit all</button><button type="button" class="mini" data-stzoom="width">Fit width</button><button type="button" class="mini" data-stzoom="100">100%</button></span>
+      <button type="button" class="mini st-focus" data-stfocus title="Give the canvas the whole Forge (Esc to come back)">${document.body.classList.contains("studio-big") ? "⤡ Back" : "⤢ Big view"}</button></div>`;
+  if (!fitted) fit(box, "all"); else apply(box);
+  wire(box);
+  if (v.kind === "site" && !live) shots(box, v);
+  if (v.kind === "board") settle(box);
+}
+function boardHTML(b, live) {
+  const pos = `left:${b.x}px;top:${b.y}px;width:${b.w}px;${b.kind === "doc" || b.kind === "group" ? "" : `height:${b.h}px;`}`;
+  const cap = (t) => `<figcaption title="${esc(t)}">${esc(t)}<em class="st-shot"></em></figcaption>`;
+  if (b.kind === "group") return `<h3 class="st-group" style="${pos}">${esc(b.name)}</h3>`;
+  if (b.kind === "shot") {
+    if (live) return `<figure class="st-board" data-b="${esc(b.id)}" style="${pos}">${cap(b.name)}<iframe title="${esc(b.name)}" width="${b.w}" height="${b.h}" sandbox="allow-scripts allow-forms allow-popups" referrerpolicy="no-referrer" src="${esc(previewURL(b.page))}"></iframe></figure>`;
+    return `<figure class="st-board" data-b="${esc(b.id)}" style="${pos}">${cap(b.name)}<img alt="${esc(b.name)}: the whole page" draggable="false" ${shotURLs[b.id] ? `src="${shotURLs[b.id]}"` : ""}></figure>`;
+  }
+  const it = b.item, src = previewURL(it.path);
+  const ttl = `<header class="st-cardh"><b>${esc(it.title)}</b><small>${esc(it.path)} · ${esc(ago(it.mtime))}</small></header>`;
+  if (b.kind === "doc") return `<article class="st-card doc" data-b="${esc(b.id)}" data-open="${esc(it.path)}" style="${pos}">${ttl}<div class="md">${window.pyrexMD ? window.pyrexMD(it.text) : esc(it.text)}</div>${it.text.length >= 1800 ? '<p class="st-more">… open to read it all</p>' : ""}</article>`;
+  if (b.kind === "image") {
+    if (AD()) { const name = (window.pyrexHUD && window.pyrexHUD.bizName) ? window.pyrexHUD.bizName(key) : key, c = String(it.caption || "").replace(/^#.*$/m, "").trim(); const cut = c.length > 125 ? esc(c.slice(0, 125)) + "<span class=\"st-cut\">… more</span>" : esc(c);
+      return `<figure class="st-board st-post" data-b="${esc(b.id)}" style="${pos.replace(/height:[^;]+;/, "")}">${cap(it.title)}<div class="st-posth"><i>${esc(String(name)[0] || "•")}</i><b>${esc(name)}</b><small>Sponsored</small></div><img alt="${esc(it.title)}" draggable="false" src="${esc(src)}">${c ? `<p class="st-postc" title="Feeds cut long captions around here">${cut}</p>` : ""}<div class="st-cta">Learn more</div></figure>`; }
+    return `<figure class="st-board" data-b="${esc(b.id)}" style="${pos.replace(/height:[^;]+;/, "")}">${cap(it.title)}<img alt="${esc(it.title)}" draggable="false" src="${esc(src)}">${it.caption ? `<p class="st-postc">${esc(it.caption.slice(0, 200))}</p>` : ""}</figure>`;
+  }
+  if (b.kind === "video") return `<figure class="st-board st-clip${store("pyrex.studio.safe") !== false ? " safe" : ""}" data-b="${esc(b.id)}" style="${pos}">${cap(it.title)}<video src="${esc(src)}" muted loop playsinline autoplay preload="metadata"></video><i class="st-safe-top"></i><i class="st-safe-right"></i><i class="st-safe-bottom"></i>${it.caption ? `<p class="st-clipc">${esc(it.caption.replace(/^#.*$/m, "").trim().slice(0, 150))}</p>` : ""}</figure>`;
+  if (b.kind === "page") return `<figure class="st-board" data-b="${esc(b.id)}" data-open="${esc(it.path)}" style="${pos}">${cap(it.title + " (open to see the whole page)")}<iframe title="${esc(it.title)}" width="${b.w}" height="${b.h}" sandbox="allow-scripts" referrerpolicy="no-referrer" src="${esc(src)}"></iframe></figure>`;
+  return "";
+}
+const pinHTML = (p) => `<i class="st-pin" style="left:${p.x}px;top:${p.y}px" title="${esc(p.label)}"></i>`;
+// the board: measure the real card heights, stack them again, then draw the links between notes
+function settle(box) {
+  requestAnimationFrame(() => {
+    const world = box.querySelector(".st-world"); if (!world) return;
+    for (const b of boards) { const el = world.querySelector(`[data-b="${CSS.escape(b.id)}"]`); if (el) heights[b.id] = el.offsetHeight; }
+    boards = boardLayout();
+    for (const b of boards) { const el = world.querySelector(`[data-b="${CSS.escape(b.id)}"]`) || (b.kind === "group" ? [...world.querySelectorAll(".st-group")].find(g => g.textContent === b.name) : null); if (el) { el.style.left = b.x + "px"; el.style.top = b.y + "px"; } }
+    links(world);
+    for (const v of world.querySelectorAll("video")) v.addEventListener("loadedmetadata", () => { if (v.videoWidth > v.videoHeight) { const f = v.closest(".st-board"); f.classList.add("wide"); } }, { once: true });
+    if (box.dataset.autofit !== "0") fit(box, "all");
+  });
+}
+function links(world) {
+  const svg = world.querySelector(".st-links"); if (!svg) return;
+  const at = new Map(boards.filter(b => b.item).map(b => [b.item.path, b]));
+  const W = Math.max(1, ...boards.map(b => b.x + b.w)), H = Math.max(1, ...boards.map(b => b.y + (heights[b.id] || b.h)));
+  svg.setAttribute("width", W); svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  let d = "";
+  for (const b of boards) for (const t of (b.item && b.item.links) || []) { const o = at.get(t); if (!o || o === b) continue;
+    const x1 = b.x + b.w, y1 = b.y + 40, x2 = o.x, y2 = o.y + 40, back = x2 <= x1; const ax = back ? b.x : x1, bx = back ? o.x + o.w : x2;
+    d += `<path d="M${ax},${y1} C${ax + (back ? -160 : 160)},${y1} ${bx + (back ? 160 : -160)},${y2} ${bx},${y2}"/>`; }
+  svg.innerHTML = d;
+}
+function refreshCanvas(box, v, again) {
+  if (v.kind === "site") { if (mode() === "whole") shots(box, v, true); else for (const f of box.querySelectorAll(".st-board iframe")) f.src = f.src.split("?")[0] + "?v=" + Date.now(); return; }
+  canvas(box, v);   // the board: drawn again from the fresh list (the camera stays)
+}
+// whole-page pictures for every page × device; the canvas refits once the first real heights are known
+let shooting = false, shootAgain = false;
+async function shots(box, v, again) {
+  if (shooting) { shootAgain = true; return; }   // Claude saves in bursts: one round at a time, then one more for the latest
+  shooting = true; try { await shoot(box, v, again); } finally { shooting = false; }
+  if (shootAgain && box.isConnected) { shootAgain = false; shots(box, v, true); }
+}
+async function shoot(box, v, again) {
+  const k = key;
+  await Promise.all(boards.filter(b => b.kind === "shot").map(async (b) => {
+    const fig = box.querySelector(`[data-b="${CSS.escape(b.id)}"]`); if (!fig) return;
+    const tag = fig.querySelector(".st-shot"); if (tag) tag.textContent = before ? " · before" : again ? " · updating" : shotURLs[b.id] ? "" : " · taking the picture…";
+    const r = await fetch(`/api/studio/${k}/shot?path=${encodeURIComponent(b.page)}&dev=${b.dev}${before ? "&before=1" : ""}`, { headers: { "x-pyrex-token": TOKEN } }).catch(() => null);
+    if (k !== key || !fig.isConnected) return;
+    if (!r || !r.ok) { const j = r ? await r.json().catch(() => ({})) : {}; if (tag) tag.textContent = " · " + (j.error || "couldn't take the picture"); if (r && r.status === 501) store("pyrex.studio.canvas", "live"); return; }
+    const h = Number(r.headers.get("X-Page-Height")) || b.h, url = URL.createObjectURL(await r.blob());
+    if (shotURLs[b.id]) URL.revokeObjectURL(shotURLs[b.id]); shotURLs[b.id] = url; heights[b.id] = h; b.h = h;
+    const img = fig.querySelector("img"); if (img) img.src = url; fig.style.height = h + "px";
+    const at = new Date(Number(r.headers.get("X-Shot-At")) || Date.now()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    if (tag) tag.textContent = before ? ` · before (${at})` : "";
+    setState(before ? `Before: the pictures from ${at}. Press Before again for now.` : `Whole page · pictures taken ${at}`);
+  }));
+  if (!fitted || box.dataset.autofit === "1") { fit(box, "all"); box.dataset.autofit = "1"; }
+  fitted = true;
+}
+function apply(box) {
+  const w = box.querySelector(".st-world"); if (!w) return;
+  w.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.z})`;
+  w.style.setProperty("--inv", String(1 / cam.z));   // labels stay readable at any zoom
+  const p = box.querySelector(".st-pct"); if (p) p.textContent = Math.round(cam.z * 100) + "%";
+}
+function fit(box, how) {
+  const c = box.querySelector(".st-canvas"); if (!c || !boards.length) return;
+  const real = boards.filter(b => b.kind !== "group"); if (!real.length) return;
+  const X0 = Math.min(...real.map(b => b.x)), W = Math.max(...real.map(b => b.x + b.w)) - X0, H = Math.max(...real.map(b => b.y + (heights[b.id] || b.h)));
+  const cw = Math.max(50, c.clientWidth - PAD * 2), ch = Math.max(50, c.clientHeight - PAD * 2 - TOP);
+  if (how === "100") cam = { z: 1, x: PAD - X0, y: PAD + TOP };
+  else if (how === "width") { cam.z = Math.min(3, Math.max(0.02, cw / W)); cam.x = PAD - X0 * cam.z; cam.y = PAD + TOP * cam.z + TOP; }
+  else { cam.z = Math.min(3, Math.max(0.02, Math.min(cw / W, ch / H))); cam.x = PAD + (cw - W * cam.z) / 2 - X0 * cam.z; cam.y = PAD + TOP + (ch - H * cam.z) / 2; }
+  apply(box);
+}
+function zoomAt(box, f, px, py) {
+  box.dataset.autofit = "0";
+  const z = Math.min(3, Math.max(0.02, cam.z * f)), k = z / cam.z;
+  cam.x = px - (px - cam.x) * k; cam.y = py - (py - cam.y) * k; cam.z = z; apply(box);
+}
+// pan the camera so a card or page is in the middle (Follow)
+function center(box, id) {
+  const b = boards.find(x => x.id === id), c = box.querySelector(".st-canvas"); if (!b || !c) return;
+  box.dataset.autofit = "0"; cam.z = Math.max(cam.z, 0.35);
+  cam.x = c.clientWidth / 2 - (b.x + b.w / 2) * cam.z; cam.y = c.clientHeight / 3 - b.y * cam.z; apply(box);
+}
+function wire(box) {
+  const c = box.querySelector(".st-canvas"); const rect = () => c.getBoundingClientRect();
+  const toWorld = (ex, ey) => { const r = rect(); return { x: (ex - r.left - cam.x) / cam.z, y: (ey - r.top - cam.y) / cam.z }; };
+  c.addEventListener("wheel", (e) => {
+    e.preventDefault(); box.dataset.autofit = "0"; const r = rect();
+    if (e.ctrlKey || e.metaKey) { zoomAt(box, Math.exp(-e.deltaY * 0.0022), e.clientX - r.left, e.clientY - r.top); return; }
+    cam.x -= e.shiftKey ? e.deltaY : e.deltaX; cam.y -= e.shiftKey ? 0 : e.deltaY; apply(box);
+  }, { passive: false });
+  let drag = null;
+  c.addEventListener("pointerdown", (e) => { if (e.button === 2 || e.target.closest("iframe, video")) return; drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; c.setPointerCapture(e.pointerId); });
+  c.addEventListener("pointermove", (e) => { if (!drag) return; if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 4) { drag.moved = true; c.classList.add("grab"); } if (!drag.moved) return; box.dataset.autofit = "0"; cam.x = drag.cx + e.clientX - drag.x; cam.y = drag.cy + e.clientY - drag.y; apply(box); });
+  c.addEventListener("pointerup", (e) => {
+    const was = drag; drag = null; c.classList.remove("grab"); if (!was || was.moved) return;
+    const w = toWorld(e.clientX, e.clientY), hit = boards.find(b => b.kind !== "group" && w.x >= b.x && w.x <= b.x + b.w && w.y >= b.y && w.y <= b.y + (heights[b.id] || b.h));
+    if (!hit) return;
+    if (pointing && hit.kind === "shot") return point(box, hit, w.x - hit.x, w.y - hit.y, w);
+    if (hit.item && (hit.kind === "doc" || hit.kind === "page")) { view = { kind: "file", path: hit.item.path }; picker(); show(); }
+  });
+  c.addEventListener("pointercancel", () => { drag = null; c.classList.remove("grab"); });
+  c.addEventListener("dblclick", (e) => { const r = rect(); zoomAt(box, cam.z < 0.6 ? 0.9 / cam.z : 1 / 2.2, e.clientX - r.left, e.clientY - r.top); });
+  c.addEventListener("keydown", (e) => { const r = rect();
+    if (e.key === "+" || e.key === "=") zoomAt(box, 1.2, r.width / 2, r.height / 2); else if (e.key === "-") zoomAt(box, 1 / 1.2, r.width / 2, r.height / 2);
+    else if (e.key === "0") fit(box, "all"); else if (e.key === "1") fit(box, "100");
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") { cam.y += e.key === "ArrowDown" ? -120 : 120; apply(box); e.preventDefault(); } });
+  new ResizeObserver(() => { if (!c.isConnected) return; if (box.dataset.autofit !== "0") fit(box, "all"); else apply(box); }).observe(c);
+}
+// Point and tell: the bridge opens the page at that device's size and names what's at the spot
+async function point(box, b, x, y, w) {
+  setState("Looking at what's there…");
+  const r = await jget(`/api/studio/${key}/point?path=${encodeURIComponent(b.page)}&dev=${b.dev}&x=${Math.round(x)}&y=${Math.round(y)}`).catch(() => null);
+  if (!r || !r.ok) { setState((r && r.error) || "Couldn't tell what's there."); return; }
+  const dev = (DEVICES.find(d => d[0] === b.dev) || [0, "Desktop"])[1], what = `the ${r.kind}${r.words ? ` “${r.words.slice(0, 70)}${r.words.length > 70 ? "…" : ""}”` : ""}${r.where ? ` in ${r.where}` : r.heading && r.heading !== r.words ? ` in the “${r.heading}” section` : ""}`;
+  const label = `${pageName(b.page)} (${dev}): ${what}`;
+  pins.push({ x: w.x, y: w.y, label }); const world = box.querySelector(".st-world"); if (world) world.insertAdjacentHTML("beforeend", pinHTML(pins[pins.length - 1]));
+  fill(`On the ${pageName(b.page) === "index" ? "home page" : pageName(b.page) + " page"} (${dev}), ${what}: `);
+}
+function onTool(t) {
+  const box = $(".st-view"); if (!box) return false;
+  const v = () => view && view.kind === "file" && /\.html?$/i.test(view.path) ? { kind: "site", dir: "", index: view.path, pages: [view.path] } : view;
+  if (t.dataset.stcanvas) { store("pyrex.studio.canvas", t.dataset.stcanvas); fitted = false; box.dataset.autofit = "1"; pointing = false; canvas(box, v()); return true; }
+  if (t.dataset.stdev) { let d = shown(); d = d.includes(t.dataset.stdev) ? d.filter(x => x !== t.dataset.stdev) : [...d, t.dataset.stdev]; if (!d.length) return true; store("pyrex.studio.devices", DEVICES.map(x => x[0]).filter(x => d.includes(x))); box.dataset.autofit = "1"; fitted = false; pins = []; canvas(box, v()); return true; }
+  if (t.dataset.stpoint !== undefined) { pointing = !pointing; t.setAttribute("aria-pressed", String(pointing)); box.querySelector(".st-canvas").classList.toggle("pointing", pointing); setState(pointing ? "Point: click any spot on a page. Pyrex names it and starts your message." : "Live · watching for changes"); return true; }
+  if (t.dataset.stbefore !== undefined) { before = !before; t.setAttribute("aria-pressed", String(before)); shots(box, v()); return true; }
+  if (t.dataset.stsafe !== undefined) { const on = store("pyrex.studio.safe") === false; store("pyrex.studio.safe", on); t.setAttribute("aria-pressed", String(on)); for (const f of box.querySelectorAll(".st-clip")) f.classList.toggle("safe", on); return true; }
+  if (t.dataset.stzoom) { const r = box.querySelector(".st-canvas").getBoundingClientRect(); const z = t.dataset.stzoom;
+    if (z === "in") zoomAt(box, 1.25, r.width / 2, r.height / 2); else if (z === "out") zoomAt(box, 1 / 1.25, r.width / 2, r.height / 2); else { box.dataset.autofit = z === "fit" ? "1" : "0"; fit(box, z === "fit" ? "all" : z); } return true; }
+  if (t.dataset.stfocus !== undefined) { const st = $(".wstudio"); const on = !st.classList.contains("big"); st.classList.toggle("big", on); document.body.classList.toggle("studio-big", on); t.textContent = on ? "⤡ Back" : "⤢ Big view"; return true; }
+  if (t.dataset.stboard !== undefined) { view = { kind: "board" }; picker(); show(); return true; }
+  return false;
+}
+addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("studio-big")) { const b = $("[data-stfocus]"); if (b) onTool(b); } });
+
+// ---------- live ----------
+async function poll() {
+  if (!key || document.hidden || !$(`.wstudio[data-studio="${key}"]`)) return;
+  const k = key; const r = await jget(`/api/studio/${k}/changes?since=${since}`).catch(() => null);
+  if (!r || !r.ok || k !== key) return;
+  if (!r.changes.length) return;
+  since = Math.max(since, ...r.changes.map(c => c.mtime));
+  pulse();
+  const newest = r.changes[0];
+  const fresh = await jget(`/api/studio/${k}`).catch(() => null); if (fresh && fresh.ok && k === key) { S = fresh; picker(); feed(fresh.recent.slice(0, 14)); }
+  const site = S && S.sites.find(s => s.dir && (newest.path === s.index || newest.path.startsWith(s.dir + "/")));
+  const touchesView = view && (view.kind === "board" ? true : view.kind === "site" ? r.changes.some(c => !view.dir || c.path.startsWith(view.dir + "/") || c.path === view.index) : r.changes.some(c => c.path === view.path));
+  const stamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  if (follow && !touchesView) {
+    if (site) view = siteView(S.sites.find(s => s.dir === site.dir) || site);
+    else if (S.board.some(i => i.path === newest.path)) view = { kind: "board" };
+    else if (/\.(md|markdown|txt|html?|css|js|mjs|json|csv|ya?ml|svg|png|jpe?g|webp|gif)$/i.test(newest.path)) view = { kind: "file", path: newest.path };
+    picker(); await show(); setState(`Following: ${newest.path}`);
+  } else if (touchesView) { if (view.kind === "site") view = siteView(S.sites.find(s => s.dir === view.dir) || view); await show(true); setState(`Updated ${stamp}: ${newest.path}`); }
+  else setState(`Changed: ${newest.path}`);
+  // on the board, what's being written glows, and Follow brings it to the middle
+  const box = $(".st-view");
+  if (box && view && view.kind === "board") { const id = "b|" + newest.path; requestAnimationFrame(() => requestAnimationFrame(() => {
+    const el = box.querySelector(`[data-b="${CSS.escape(id)}"]`); if (!el) return; el.classList.remove("hot"); void el.offsetWidth; el.classList.add("hot"); if (follow) center(box, id); })); }
+}
+function pulse() { const d = $(".st-dot"); if (!d) return; d.classList.remove("hit"); void d.offsetWidth; d.classList.add("hit"); }
+function setState(t) { const el = $(".st-state"); if (el) el.textContent = t; }
+
+// ---------- talking to the session ----------
+async function send(text) {
+  text = String(text || "").replace(/\s*\r?\n\s*/g, " ").trim(); if (!text) return;
+  setState("Sending to Claude Code…");
+  const tabs = await jget("/api/term").catch(() => null);
+  let id = tabs && tabs.tabs ? (tabs.tabs.filter(t => t.repo === key && !t.ended).pop() || {}).id : null;
+  if (!id) { id = await session(true); if (!id) { setState("Couldn't open a Claude Code session here."); return; } await sleep(400); }
+  await jpost(`/api/term/${id}/input`, { d: text }).catch(() => {});
+  await sleep(350);   // typed first, then Enter on its own, so Claude Code takes it as a message and not a paste
+  await jpost(`/api/term/${id}/input`, { d: "\r" }).catch(() => {});
+  setState("Sent. Watch it work.");
+}
+function onTalk(e) { e.preventDefault(); const i = $(".st-talk input"); send(i.value); i.value = ""; }
+
+let rec = null;
+async function talk(btn) {
+  if (rec) { rec.stop(); return; }
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch { setState("Pyrex needs the microphone for that. Allow it, or type."); return; }
+  const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
+  const chunks = []; rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+  btn.setAttribute("aria-pressed", "true"); setState("Listening… (press the mic again, or pause, to send)");
+  // stop on a pause: once speech is heard, 1.5 s of quiet ends it; 60 s at most
+  const ctx = new AudioContext(), an = ctx.createAnalyser(); ctx.createMediaStreamSource(stream).connect(an); an.fftSize = 512; const a = new Uint8Array(512);
+  let heard = false, quiet = 0; const t0 = Date.now();
+  const vad = setInterval(() => { an.getByteTimeDomainData(a); let m = 0; for (const v of a) m = Math.max(m, Math.abs(v - 128)); if (m > 14) { heard = true; quiet = 0; } else if (heard) quiet += 100;
+    if ((heard && quiet > 1500) || Date.now() - t0 > 60000 || (!heard && Date.now() - t0 > 9000)) rec && rec.state === "recording" && rec.stop(); }, 100);
+  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  rec.onstop = async () => {
+    clearInterval(vad); stream.getTracks().forEach(t => t.stop()); ctx.close().catch(() => {}); btn.setAttribute("aria-pressed", "false"); rec = null;
+    if (!heard || !chunks.length) { setState("Didn't hear anything."); return; }
+    setState("Writing down what you said…");
+    const blob = new Blob(chunks, { type: type || "audio/webm" });
+    const r = await fetch("/api/voice/stt", { method: "POST", headers: { "x-pyrex-token": TOKEN, "content-type": blob.type }, body: blob }).then(x => x.json()).catch(() => ({ ok: false }));
+    const text = String((r && r.text) || "").trim();
+    if (!r.ok || !text) { setState((r && r.error) || "Couldn't make out the words. Try again or type."); return; }
+    const i = $(".st-talk input"); if (i) i.value = text;
+    await send(text); if (i) i.value = "";
+  };
+  rec.start(250);
+}
+
+// ---------- clicks ----------
+function onChange(e) {
+  if (e.target.matches(".st-pick")) { const v = e.target.value; view = v === "board:" ? { kind: "board" } : v.startsWith("site:") ? (() => { const s = S.sites.find(x => x.dir === v.slice(5)); return s ? siteView(s) : null; })() : { kind: "file", path: v.slice(5) }; show(); }
+  if (e.target.matches("[data-stfollow]")) { follow = e.target.checked; store("pyrex.studio.follow", follow); }
+}
+async function onClick(e) {
+  const t = e.target.closest("button"); if (!t) return;
+  if (onTool(t)) return;
+  if (t.dataset.stfile !== undefined) { view = { kind: "file", path: t.dataset.stfile }; const site = S && S.sites.find(s => (s.pages || [s.index]).includes(t.dataset.stfile)); if (site) view = siteView(site); picker(); show(); }
+  if (t.dataset.streload !== undefined) refresh();
+  if (t.dataset.ststart !== undefined) { t.disabled = true; t.textContent = "Starting…"; await session(true); }
+  if (t.classList.contains("st-mic")) talk(t);
+}
+
+// put text in the talk bar for the owner to finish and send (the Forge's quick briefs and work orders)
+export function fill(text) {
+  const i = $(".st-talk input"); if (!i) return;
+  i.value = String(text || ""); i.focus();
+  const at = i.value.indexOf("___"); if (at >= 0) i.setSelectionRange(at, at + 3); else i.setSelectionRange(i.value.length, i.value.length);
+  setState("Brief in the talk bar: finish it and press Send.");
+}

@@ -15,10 +15,11 @@
 
   // what each page is for (shown on arrival and in help mode)
   const PAGES = {
-    main: () => ["Main page", "Talk to Pyrex, see what's waiting on you, and run skills."],
-    ws: () => ["Workstation", `Every one of your ${noun()} in depth: its board, numbers, money, documents and AI agents.`],
-    forge: () => ["The Forge", "Start real Claude Code work on a project: write a brief, open a session, watch the changes."],
+    main: () => ["The Hearth", "Talk to Pyrex, see what's waiting on you, and run skills."],
+    ws: () => ["Watchfire", `Every one of your ${noun()} in depth: its board, numbers, money, documents and AI agents.`],
+    forge: () => ["The Forge", "Where the work happens: watch it being built live, and tell Claude Code what to do by typing or talking."],
     amaterasu: () => ["Amaterasu", "The map of everything Pyrex knows and how it links together. Look, search, follow links."],
+    lantern: () => ["The Lantern", "Find skills, keep the ones that fit, and make new ones. Search here and out there; nothing installs from this page."],
   };
   // what each box is for: [selector, title, what it's for]
   const HELP = {
@@ -29,14 +30,15 @@
       [".core", "Pyrex", "Talk or type here. Pyrex answers, runs skills and proposes changes; nothing is recorded until you confirm."],
       ["#mic", "Mic", "Talk to Pyrex. It sends when you pause. Ctrl+Space, or say its name."],
       ["#mute", "Mute", "Pyrex stops listening completely (no wake word, no mic) until you press it again."],
-      ["#pinned", "Skills", "Your most-used skills as buttons. Customize dashboard changes them."],
+      ["#browse", "Skills", "Browse all skills shows every skill, the whole skills library (each set on or off), and Add skill."],
       ["#morning", "Morning page", "A one-page brief of yesterday and today, written from your files."],
       ["#intel", "Intel wire", "What changed out in the world this week that matters to your work, with sources."],
       ["#outputs", "Documents", "The latest reports and briefs Pyrex wrote into your vault."],
       [".dock", "Runs and terminals", "Skill runs as they happen, terminals, Doctor, mode and Settings."],
       ["#brainbtn", "Amaterasu", "Open the map of everything Pyrex knows."],
-      ["#forgebtn", "The Forge", "Open the place to start real Claude Code work."],
-      ["#wsbtn", "Workstation", "Open every project in depth."],
+      ["#forgebtn", "The Forge", "Where you work: watch it being built and tell Claude Code what to do."],
+      ["#wsbtn", "Watchfire", "Open every project in depth."],
+      ["#lanternbtn", "The Lantern", "The skill finder: search our skills and the places people post them, set rounds that keep looking, and make new skills."],
     ],
     ws: [
       ["#wsnav", "Your list", "Every one you follow. Pick one to dive in; Overview shows all of them at once."],
@@ -47,9 +49,18 @@
     ],
     forge: [
       [".fleft", "Work on", "Pick the project, and keep a list of work orders for it."],
-      [".fbrief", "Brief", "What you want done. Pyrex types it into Claude Code; you press Enter."],
-      ["#forgeterm", "Sessions", "Claude Code running in the project's folder."],
-      [".fright, .fchanges", "Changes", "Every file the session changed, with the diff, live."],
+      [".fbrief", "Quick briefs", "Ready-made instructions. One goes into the talk bar for you to finish; nothing is sent until you press Send."],
+      [".st-live", "The live view", "The work as it's built: a website as whole pages side by side (zoom and drag like a canvas), or the file being written. It updates every time Claude saves."],
+      ["#studioterm", "The session", "Claude Code running in the project's folder. It asks here before anything risky."],
+      [".st-talk", "Talk to it", "Type or press the mic and say what to build or change. It goes to the session as your own message."],
+      ["#fchanges", "Changes", "Every file the session changed, with the diff, live."],
+    ],
+    lantern: [
+      ["#lq", "Search", "Type what you need a skill for. It looks through our shelf and four places with open search in seconds; Deep hunt sends a Claude run further."],
+      ["#lshelf", "On our shelf", "Everything we already have: approved, in use, parked for a later stage, the inbox and the unreviewed index. Filter by business and stage."],
+      ["#lweb", "Out there", "What the open sources found, each with how far to trust that place. Pick one for the library inbox, or say it's not for us."],
+      ["#lhunts", "Deep hunts", "Claude runs that read X, Reddit, Hacker News, YouTube and the skill directories. A watch re-runs one on a schedule and marks what's new."],
+      [".lsubs", "Seek, Rounds, Make", "Rounds are the scheduled jobs that keep finding skills; Make drafts a Pyrex skill, or briefs the Forge for a library skill or a mod."],
     ],
     amaterasu: [
       ["#bsearch", "Search", "Find any note, skill or folder and fly to it."],
@@ -62,13 +73,14 @@
       [".core", "Talk to Pyrex", starter() ? "Tell it what you do. It asks a few questions, then builds your boards, numbers and an AI agent team around your work." : "Ask, command or describe a new venture. It answers, runs skills, or builds a setup you confirm."],
       ["#mic", "Voice", "Press the mic, Ctrl+Space, or just say “Pyrex”. The crossed-out mic beside it mutes listening."],
       ["#waiting", "Waiting on you", "What can't move without you. Pyrex never approves anything itself."],
-      ["#pinned", "Skills", "One press runs a skill: a morning brief, research, a weekly review."],
-      ["#wsbtn", "Workstation", `Each of your ${noun()} in depth. The Forge and Amaterasu sit beside it.`],
+      ["#browse", "Skills", "Every skill Pyrex has, the skills library (each set on or off), and Add skill. The panels below each run their own skill."],
+      ["#wsbtn", "Watchfire", `Each of your ${noun()} in depth. The Forge and Amaterasu sit beside it.`],
       ["#helpbtn", "Help", "Lost? Press ? anywhere and every box explains itself."],
-      ["#settings", "Settings", starter() ? "Your profile and projects, API keys, voice, and box sizes." : "API keys, your Claude account, voice, ventures, and box sizes."],
+      ["#settings", "Settings", starter() ? "Your profile and projects, API keys, voice, your phone, and box sizes." : "API keys, your Claude account, voice, your phone, ventures, and box sizes."],
     ],
     ws: () => [["#wsnav", "Pick one", "Overview shows everything; pick one to dive in."], [".wbooks, .wpulse", "Numbers that mean something", "Every number comes from a card on a board or a line in the money tab, never made up."], [".wanet, #wsnav", "AI agents", "Each one can have an agent team. Ask Pyrex “suggest an agent team for …”."]],
-    forge: () => [[".fleft", "Choose", "The project and its work orders."], [".fbrief", "Brief", "Write or pick what to do, then Start the session."], ["#forgeterm", "Watch", "Claude Code works in its folder; you press Enter and approve anything risky."]],
+    forge: () => [[".fleft", "Choose", "The project, quick briefs and work orders."], [".st-live", "Watch", "The work being built, live. For a website: the whole page on Desktop and Phone; drag to move, Ctrl + wheel to zoom."], [".st-talk", "Tell it", "Type or talk to Claude Code working in this project. It asks before anything risky."]],
+    lantern: () => [["#lq", "Ask for a skill", "Say what you need it for. Our shelf and four open sources answer in seconds."], ["#lshelf", "What we have", "The whole skills library, with what's parked for later and when to wake it."], ["#lweb", "Out there", "Leads, each with how far to trust where it came from. Nothing installs: you pick, the library reviews."], [".lsubs", "Rounds and Make", "Schedule the hunts that keep looking, and make new skills or mods."]],
     amaterasu: () => [["#brain canvas", "Everything Pyrex knows", "Stars are notes, skills, folders and agents; light along a line shows a link."], ["#bsearch", "Find", "Type to fly to any star."]],
   };
   const visible = (el) => { if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 8 && r.height > 8 && r.bottom > 0 && r.top < innerHeight && getComputedStyle(el).visibility !== "hidden"; };
@@ -172,7 +184,8 @@
       [(p.projects || []).length > 0, "Build your first project", "Describe it; Pyrex designs the board, numbers and AI team, and you press Build.", "build"],
       [!!p.library, "Make a skills library of your own", "Create a GitHub repo named skills-library and link it. Every skill you find or Pyrex learns goes there, so Pyrex can find, check and turn on the right one for each project.", "library"],
       [has("groq") || has("gemini"), "Give Pyrex a voice and a backup brain", "Free Groq and Gemini keys: Settings → API keys.", "keys"],
-      [store("pyrex.tour.ws") === "done", "Look around the Workstation", "Every project in depth.", "ws"],
+      [store("pyrex.tour.ws") === "done", "Look around the Watchfire", "Every project in depth.", "ws"],
+      [false, "Put Pyrex on your phone", "Your own Pyrex, in your pocket: Settings → Phone walks you through it (free, private, about five minutes).", "phone"],
       [false, "Say “Pyrex” out loud", "It wakes on its name. The crossed-out mic mutes it.", "voice"],
     ];
     const n = items.filter(i => i[0]).length;
@@ -186,6 +199,7 @@
       else if (k === "library") library();
       else if (k === "keys" && window.pyrexSettings) window.pyrexSettings("keys");
       else if (k === "ws" && window.pyrexWS) window.pyrexWS.open();
+      else if (k === "phone" && window.pyrexSettings) window.pyrexSettings("phone");
       else if (k === "voice" && H.addMsg) H.addMsg("Say “Pyrex, what can you do?” out loud. If nothing happens, check Settings → Voice → Wake on my voice, and that the window may use the mic.", "pyrex");
     };
   }
@@ -224,7 +238,7 @@
   function guide(q = "") {
     const H = window.pyrexHUD || {}; if (!H.modal) return;
     const keys = [["Ctrl+Space or Ctrl+Alt+J", "Talk to Pyrex (Ctrl+Alt+J works from any app)"], ["Esc", "Cancel listening, close a window, end a tour"], ["?", "Help mode: a sphere on every box"],
-      ["Ctrl+Shift+W", "Workstation"], ["Ctrl+Shift+F", "The Forge"], ["Ctrl+Shift+A", "Amaterasu"], ["← →", "Back and next in a tour"]];
+      ["Ctrl+Shift+W", "Watchfire"], ["Ctrl+Shift+F", "The Forge"], ["Ctrl+Shift+A", "Amaterasu"], ["Ctrl+Shift+L", "The Lantern (find a skill)"], ["← →", "Back and next in a tour"]];
     const draw = (q) => { const t = q.toLowerCase(), hit = (...x) => !t || x.join(" ").toLowerCase().includes(t);
       return Object.keys(PAGES).map(p => { const [pn, pd] = PAGES[p](), parts = (HELP[p] || []).filter(([, a, b]) => hit(pn, a, b));
         if (!parts.length && !hit(pn, pd)) return "";
@@ -234,7 +248,7 @@
     $("#gq").oninput = (e) => { $("#glist").innerHTML = draw(e.target.value); };
     $("#mbody").onclick = (e) => { const b = e.target.closest("[data-gtour]"); if (!b) return; $("#modal").close(); const p = b.dataset.gtour;
       const go = () => setTimeout(() => start(p, true), p === "main" ? 100 : 1800);
-      if (p === "ws" && window.pyrexWS) { window.pyrexWS.open(); go(); } else if (p === "forge" && window.pyrexForge) { window.pyrexForge.open(); go(); } else if (p === "amaterasu" && window.pyrexBrain) { window.pyrexBrain.open(); go(); } else { if (window.pyrexWS && window.pyrexWS.isOpen && window.pyrexWS.isOpen()) window.pyrexWS.close(); go(); } };
+      if (p === "ws" && window.pyrexWS) { window.pyrexWS.open(); go(); } else if (p === "forge" && window.pyrexForge) { window.pyrexForge.open(); go(); } else if (p === "amaterasu" && window.pyrexBrain) { window.pyrexBrain.open(); go(); } else if (p === "lantern" && window.pyrexLantern) { window.pyrexLantern.open(); go(); } else { if (window.pyrexWS && window.pyrexWS.isOpen && window.pyrexWS.isOpen()) window.pyrexWS.close(); go(); } };
   }
   window.pyrexTour = { start, help, checklist, library, guide, afterTour };
 })();

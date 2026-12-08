@@ -257,8 +257,11 @@ function start3d() {
   const VIEW = mul(rotX(Math.atan2(0.35, 6.6)), trans(0, -0.35, -6.6));
 
   let W = 0, H = 0, dpr = 1;
+  // the phone page (m.html): sharper canvas, and point sizes that don't double up with the pixel ratio (H is
+  // already in device pixels), which made the flame soft and blurry on a phone. The PC (ratio 1) is unchanged.
+  const PHONE = document.body.classList.contains("phone");
   function resize() {
-    const r = canvas.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const r = canvas.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, PHONE ? 4 : 2);   // phones are 3x screens: draw at their sharpness
     W = Math.max(1, Math.round(r.width * dpr)); H = Math.max(1, Math.round(r.height * dpr));
     canvas.width = W; canvas.height = H; gl.viewport(0, 0, W, H);
     if (!running) draw(performance.now());
@@ -318,7 +321,7 @@ function start3d() {
       if (window.__coreOnly && name !== window.__coreOnly) continue;   // tuning aid: draw one layer
       const l = L[name], pr = l.prog; gl.useProgram(pr.p); gl.uniform1f(pr.u.uGlow, glow * (0.8 + cur.audio * 0.6));
       gl.uniformMatrix4fv(pr.u.uP, false, P); gl.uniformMatrix4fv(pr.u.uMV, false, models[name]);
-      gl.uniform1f(pr.u.uTime, t); gl.uniform1f(pr.u.uAct, cur.act); gl.uniform1f(pr.u.uAudio, cur.audio); gl.uniform1f(pr.u.uScale, scale * dpr);
+      gl.uniform1f(pr.u.uTime, t); gl.uniform1f(pr.u.uAct, cur.act); gl.uniform1f(pr.u.uAudio, cur.audio); gl.uniform1f(pr.u.uScale, PHONE ? scale : scale * dpr);
       gl.uniform3fv(pr.u.uCold, cur.cold); gl.uniform3fv(pr.u.uHot, cur.hot); gl.uniform3fv(pr.u.uWhite, cur.white); gl.uniform3fv(pr.u.uF0, cur.f0); gl.uniform3fv(pr.u.uF1, cur.f1); gl.uniform3fv(pr.u.uF2, cur.f2); gl.uniform1f(pr.u.uShimmer, cur.shimmer); gl.uniform3f(pr.u.uMouse, mouse.x, mouse.y, mouse.k);
       gl.bindBuffer(gl.ARRAY_BUFFER, l.b); gl.enableVertexAttribArray(pr.aPos); gl.vertexAttribPointer(pr.aPos, 3, gl.FLOAT, false, 0, 0);
       if (pr.aSeed >= 0) { gl.bindBuffer(gl.ARRAY_BUFFER, l.s); gl.enableVertexAttribArray(pr.aSeed); gl.vertexAttribPointer(pr.aSeed, 1, gl.FLOAT, false, 0, 0); }

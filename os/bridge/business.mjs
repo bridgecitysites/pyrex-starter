@@ -1,4 +1,4 @@
-// The Workstation's data: one record per business, read from that business's own repo on this PC.
+// The Watchfire's data: one record per business, read from that business's own repo on this PC.
 // Real figures only, each with its source; anything that can't be read says so. Privacy (CLAUDE.md):
 // business names, niches, stages and dates only — never phone numbers, emails, people's names, street
 // addresses or notes from a CRM, and nothing from job-finder at all.
@@ -150,8 +150,8 @@ function ecommerce(dir) {
   ];
   const cur = steps.findIndex(x => !x.done);
   return {
-    kpis: [kpi("Total sales", sc.sales != null ? `$${sc.sales}` : "—", "updates/latest.json", { note: "no store connected yet" }), kpi("Orders", 0, "no store connected", { note: "Shopify not connected" }),
-      kpi("Sessions", "—", "no store connected", { note: "appears once Shopify is connected" }), kpi("Conversion rate", "—", "no store connected", { note: "orders ÷ sessions" }),
+    // Orders, sessions and conversion rate come back once a store is connected and something can measure them (owner, Dec 7: no tiles that measure nothing)
+    kpis: [kpi("Total sales", sc.sales != null ? `$${sc.sales}` : "—", "updates/latest.json"),
       kpi("Spent", sc.spent != null ? `$${sc.spent}` : "—", "updates/latest.json"), kpi("Budget", sc.budget != null ? `$${sc.budget} ${sc.currency || ""}` : "—", "updates/latest.json")],
     pipeline: { kind: "milestone", source: "shops/shop-1/STATUS.md", stages: steps.map((x, i) => ({ name: x.name, done: x.done, current: i === cur, you: !!x.you })) },
     shops, setup: steps, shop1: { stage: b.stage || "", locked: b["locked decisions"] || "", undecided: b["not decided yet"] || "", proposal: (b["proposal waiting on the owner (nov 12–13)"] || "").slice(0, 400), name: b["proposed name"] || "", next: b["next action"] || "", money: b["money spent"] || "" },
@@ -172,7 +172,7 @@ function marketing(dir) {
   const ph = /phase 0/i.test(b.stage || "") ? 0 : 1;
   return {
     kpis: [kpi("Clients", (pk.scoreboard || {}).clients ?? "—", "updates/latest.json"), kpi("Decisions confirmed", dec || "—", "updates/latest.json", { hot: done < of }),
-      kpi("Prospects", 0, "STATUS.md: no contact made"), kpi("Revenue", "$0", "STATUS.md: no clients"), kpi("Spent", strip(b["money spent"] || "—").replace(/\.$/, ""), "STATUS.md"), kpi("Playbook steps", steps.length || "—", "docs/first-client-step-by-step.md")],
+      kpi("Spent", strip(b["money spent"] || "—").replace(/\.$/, ""), "STATUS.md"), kpi("Playbook steps", steps.length || "—", "docs/first-client-step-by-step.md")],
     pipeline: { kind: "milestone", source: "CLAUDE.md stages and STATUS.md", stages: phases.map((p, i) => ({ name: p, done: i < ph, current: i === ph, note: i === 0 ? `${done} of ${of} decisions` : "" })) },
     decisions: { done, of, text: (/0 of 9 key decisions confirmed:\s*([^.]*)/.exec(b.stage || "") || [])[1] || "" },
     clients: [], playbook: steps, blocked: b["blocked on the owner"] || "", next: b["next action"] || "", rdQuestion: b["r&d's open question for this business"] || "",
@@ -188,8 +188,8 @@ function clipping(dir) {
   const sc = pk.scoreboard || {};
   const release = Date.parse("2026-11-19T00:00:00-06:00");
   return {
-    kpis: [kpi("Clips made", sc.clipsMade ?? "—", "updates/latest.json"), kpi("Posted", sc.posted ?? "—", "updates/latest.json"), kpi("Views", "—", "no accounts connected", { note: "appears once accounts exist" }),
-      kpi("Earned", sc.earned != null ? `$${sc.earned}` : "—", "updates/latest.json"), kpi("Days since GTA 6", Math.floor((Date.now() - release) / DAY), "released 2026-11-19 (STATUS.md)"), kpi("Campaigns joined", 0, "STATUS.md: no accounts")],
+    kpis: [kpi("Clips made", sc.clipsMade ?? "—", "updates/latest.json"), kpi("Posted", sc.posted ?? "—", "updates/latest.json"), 
+      kpi("Earned", sc.earned != null ? `$${sc.earned}` : "—", "updates/latest.json"), kpi("Days since GTA 6", Math.floor((Date.now() - release) / DAY), "released 2026-11-19 (STATUS.md)")],
     pipeline: { kind: "count", source: "updates/latest.json", stages: [{ name: "Research", count: 1 }, { name: "Accounts", count: 0 }, { name: "Clips made", count: Number(sc.clipsMade || 0) }, { name: "Posted", count: Number(sc.posted || 0) }, { name: "Earning", count: Number(sc.earned || 0) > 0 ? 1 : 0 }] },
     decisions, state: rows, campaigns: [],
     docs: docsList(dir, ["research", "docs"]),
@@ -250,6 +250,7 @@ export function businesses(cfg, fresh = false) {
     if (!fs.existsSync(dir)) { out.push({ key: d.key, name: d.name, sub: d.sub, started: true, missing: true, stage: "Repo not on this PC", kpis: [], pipeline: null }); continue; }
     const pk = readJSON(path.join(dir, "updates", "latest.json"));
     let specific = {}; try { specific = d.read(dir); } catch (e) { specific = { error: "Couldn't read: " + e.message }; }
+    if (Array.isArray(specific.kpis)) specific.kpis = specific.kpis.filter(k => k.value != null && k.value !== "" && k.value !== "—");
     out.push({ key: d.key, name: d.name, sub: d.sub, model: d.model, started: true, repo: d.key,
       stage: (pk && pk.stage) || strip(row.Stage), next: (pk && pk.next) || strip(row["Next action"]), blocked: (pk && pk.blocked) || strip(row["Blocked on"]),
       waits: (pk && pk.waitsForYou) || [], packet: pk ? { date: pk.date, moved: pk.moved || [], source: pk.source || "" } : null,

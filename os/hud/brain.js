@@ -31,6 +31,7 @@ export async function open() {
   await blackfire(true);
   if (from === "ws") wsHide();
   if (from === "forge" && window.pyrexForge) window.pyrexForge.hideSilently();
+  if (from === "lantern" && window.pyrexLantern) window.pyrexLantern.hideSilently();
   document.body.dataset.page = "amaterasu"; $("#brain").hidden = false; setBtn(true);
   placeOrb(true, false);
   if (!$("#brain").firstChild) shell();
@@ -42,7 +43,7 @@ export async function close() {
   hideSilently(); document.body.dataset.page = "main";
 }
 export function hideSilently() { $("#brain").hidden = true; setBtn(false); cancelAnimationFrame(raf); raf = 0; placeOrb(false); }
-function setBtn(on) { const b = $("#brainbtn"); if (b) { b.setAttribute("aria-pressed", String(on)); b.querySelector(".fl").textContent = on ? "Main page" : "Amaterasu"; } }
+function setBtn(on) { const b = $("#brainbtn"); if (b) { b.setAttribute("aria-pressed", String(on)); b.querySelector(".fl").textContent = on ? "The Hearth" : "Amaterasu"; } }
 
 // The switch: black flames climb the screen from the bottom, edged in violet, cover it, and burn away upward.
 function blackfire(inward) {

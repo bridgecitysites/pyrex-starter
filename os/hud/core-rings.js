@@ -8,7 +8,7 @@ if (cv) {
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   const COL = { idle: [126, 166, 201], listening: [91, 143, 214], working: [224, 165, 38], speaking: [255, 122, 61], error: [255, 77, 61] };
   let letters = null, W = 0, H = 0, dpr = 1, t = 0, last = performance.now(), on = false, cur = [...COL.idle], lean = { x: 0, y: 0, tx: 0, ty: 0 }, sweep = 0;
-  const size = () => { const r = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1); W = cv.width = Math.round(r.width * dpr); H = cv.height = Math.round(r.height * dpr); };
+  const size = () => { const r = cv.getBoundingClientRect(); dpr = Math.min(document.body.classList.contains("phone") ? 4 : 2, devicePixelRatio || 1); W = cv.width = Math.round(r.width * dpr); H = cv.height = Math.round(r.height * dpr); };
   new ResizeObserver(() => { size(); if (!on) draw(performance.now()); }).observe(cv);
   addEventListener("mousemove", (e) => { const mf = window.pyrexMotion ?? 1; lean.tx = (e.clientX / innerWidth - .5) * 7 * mf; lean.ty = (e.clientY / innerHeight - .5) * 5 * mf; }, { passive: true });
 

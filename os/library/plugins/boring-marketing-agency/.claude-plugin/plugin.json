@@ -1,0 +1,10 @@
+{
+  "name": "boring-marketing-agency",
+  "version": "1.0.0",
+  "description": "Six agency skills from boring-marketing-skills: start-here (a client's brand files from their site and reviews), find-local-clients, speed-to-lead, pitch-the-fix, meta-ads (builds campaigns PAUSED) and performance-review. Copied at bd5aaed without its hooks.",
+  "homepage": "https://github.com/boringmarketer/boring-marketing-skills/tree/bd5aaedab44368d76326d98d488697158b886679",
+  "author": {
+    "name": "James Dickerson (@boringmarketer)",
+    "url": "https://boringmarketing.com"
+  }
+}

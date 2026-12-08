@@ -254,7 +254,7 @@ body.booting .panel, body.booting .wcard { animation: edgein .8s cubic-bezier(.2
 @media (max-width: 760px) { .brand b { display: none; } .topright button.holo { width: 5.6rem; } }
 
 /* ---------- out of the box (owner, Dec 4): the showpieces float on the page, no frame ----------
-   The globe, the agent network, the pipelines and the Workstation's side rail lose their boxes. Controls, inputs,
+   The globe, the agent network, the pipelines and the Watchfire's side rail lose their boxes. Controls, inputs,
    tabs, lists of data and the main page's panels keep theirs. A soft glow stands in for the frame, for contrast. */
 .wcard.wanet, .wcard:has(> .wpipe), .wsnav {
   background: none !important; background-image: none !important; border-color: transparent !important; box-shadow: none !important;
@@ -611,3 +611,25 @@ body.calibrating .grid, body.calibrating .dock, body.calibrating .top { filter: 
 @keyframes takein { from { opacity: 0; } }
 .updnew { margin-top: .8rem; padding-left: .8rem; border-left: 2px solid var(--amber); } .updnew ul { margin: .4rem 0 .8rem; padding-left: 1.1rem; } .updnew li { margin: .15rem 0; }
 #shnotes { border: 0 !important; border-left: 2px solid rgba(126,166,201,.35) !important; background: rgba(4,6,9,.35) !important; color: var(--text); font: inherit; padding: .5rem .7rem; }
+/* Settings: a Save button and a state beside every text field */
+.setrow .fsave { margin-left: .5rem; padding: .35rem .8rem !important; font-size: .75rem; vertical-align: middle; }
+.setrow .fsave:disabled { opacity: .35; cursor: default; }
+.fstate { margin-left: .6rem; font-size: .8rem; } .fstate.ok { color: var(--ok); } .fstate.warn { color: var(--amber); } .fstate.fix { color: var(--ember-t); }
+/* Settings → Phone: four steps, the QR code */
+.psteps { list-style: none; margin: .6rem 0 1rem; padding: 0; }
+.pstep { display: flex; gap: .8rem; padding: .7rem 0; border-bottom: 1px solid rgba(126,166,201,.1); }
+.pstep > i { flex: none; width: 1.7rem; height: 1.7rem; display: grid; place-items: center; font-style: normal; font: 600 .8rem var(--mono); color: var(--bone); border: 1px solid rgba(160,200,235,.5); border-radius: 50%; }
+.pstep.done > i { border-color: var(--ok); color: var(--ok); }
+.pstep > div > b { display: block; color: var(--bone); } .pstep small b { color: var(--text); } .pstep a, .settings a { color: var(--steel); } .pstep small { display: block; color: var(--muted); line-height: 1.45; margin: .15rem 0 .4rem; }
+.pqr { display: flex; gap: 1rem; align-items: center; } .pqr svg { width: 11rem; height: 11rem; flex: none; background: #05070a; padding: .4rem; }
+/* the skills library in Browse all skills, and Add skill */
+.libsk h4 { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; } .libsk h4 .btn { margin-left: auto; }
+.libsk .search { width: 100%; margin: .3rem 0 .6rem; }
+.corerow.lib { border-left-color: rgba(160,200,235,.25); } .corerow.lib:has(input:checked) { border-left-color: var(--ember-t); opacity: 1; }
+.corerow.lib:has(input:not(:checked)) { opacity: .8; } .corerow.busy { opacity: .5; }
+.corerow em { display: block; font-style: normal; font-size: .74rem; } .corerow em.clean { color: var(--ok); } .corerow em.caution { color: var(--amber); } .corerow em.hold { color: var(--ember-t); }
+#liblist { max-height: 22rem; overflow: auto; }
+.addskill .seg { display: flex; gap: 1rem; margin-bottom: .8rem; } .addskill .seg button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); padding: .3rem 0; font: 600 .8rem var(--mono); letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+.addskill .seg button[aria-current="true"] { color: var(--bone); border-bottom-color: var(--ember-t); }
+.scanlist { margin: .3rem 0 .8rem; padding-left: 1.1rem; font-size: .85rem; } .scanlist li.high { color: var(--ember-t); } .scanlist li.med { color: var(--muted); }
+.warn { color: var(--amber); }

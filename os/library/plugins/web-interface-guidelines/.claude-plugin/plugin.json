@@ -1,0 +1,10 @@
+{
+  "name": "web-interface-guidelines",
+  "version": "1.0.0",
+  "description": "Vercel's Web Interface Guidelines as one review command, copied at 434b7f9 so it never fetches rules from GitHub at run time.",
+  "homepage": "https://github.com/vercel-labs/web-interface-guidelines/tree/434b7f91364665f2f733b310ec54809bf8f37937",
+  "author": {
+    "name": "Vercel Labs",
+    "url": "https://github.com/vercel-labs"
+  }
+}

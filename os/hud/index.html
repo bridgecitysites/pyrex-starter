@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="/ws.css">
 <link rel="stylesheet" href="/hud-tech.css">
 <link rel="stylesheet" href="/forge.css">
+<link rel="stylesheet" href="/lantern.css">
 </head>
 <body data-state="idle" data-page="main" class="booting">
 <header class="top">
@@ -23,9 +24,10 @@
     <button type="button" data-engine="codex" aria-pressed="false">Codex</button>
   </div>
   <div class="topright">
+    <button type="button" id="lanternbtn" aria-pressed="false" title="The Lantern: find skills, keep the ones that fit, make new ones (Ctrl+Shift+L, or say &quot;open the lantern&quot;)"><span class="fl">THE LANTERN</span></button>
     <button type="button" id="brainbtn" aria-pressed="false" title="Amaterasu: the map of everything Pyrex knows (Ctrl+Shift+A, or say &quot;open Amaterasu&quot;)"><span class="fl">Amaterasu</span></button>
     <button type="button" id="forgebtn" aria-pressed="false" title="The Forge: start real Claude Code work on a business (Ctrl+Shift+F)"><span class="fl">THE FORGE</span></button>
-    <button type="button" id="wsbtn" aria-pressed="false" title="Switch between the main page and the Workstation (Ctrl+Shift+W, or say &quot;switch to workstation&quot;)"><span>Workstation</span></button>
+    <button type="button" id="wsbtn" aria-pressed="false" title="Switch between the Hearth and the Watchfire (Ctrl+Shift+W, or say &quot;open the watchfire&quot;)"><span>The Watchfire</span></button>
     <div class="clock"><b id="clock">--:--</b><span id="date"></span></div>
   </div>
 </header>
@@ -63,8 +65,8 @@
   </section>
 
   <aside class="col right">
-    <section class="panel"><h2>Skills <span class="dim">quick access</span></h2><div id="pinned" class="pinned"></div>
-      <div class="rowlinks"><button type="button" class="link" id="browse">Browse all skills</button><button type="button" class="link owner-only" data-openlib>Skills library</button><button type="button" class="link" id="training">Training log</button><button type="button" class="link owner-only" id="company">Company map</button><button type="button" class="link" id="customize">Customize dashboard</button></div></section>
+    <section class="panel"><h2>Skills</h2><div id="pinned" class="pinned" hidden></div><!-- Dec 7: the run buttons went (each panel below has its own Run; business updates run from the Watchfire) -->
+      <div class="rowlinks"><button type="button" class="link" id="browse">Browse all skills</button><button type="button" class="link" data-openlantern title="The Lantern: search for a skill, here and out there">Find a skill</button><button type="button" class="link owner-only" data-openlib>Skills library</button><button type="button" class="link" id="training">Training log</button><button type="button" class="link owner-only" id="company">Company map</button><button type="button" class="link" id="customize" hidden>Customize dashboard</button></div></section>
     <section class="panel grow tall"><h2>Morning page <button class="mini" data-run="morning-page" type="button">Run</button></h2><div id="morning" class="brief"></div></section>
     <section class="panel grow wide"><h2>Intel wire <button class="mini" data-run="intel-brief" type="button">Run</button></h2><ul id="intel" class="wire"></ul></section>
     <section class="panel"><h2>Documents <span class="dim">latest in the vault</span></h2><ul id="outputs" class="outputs"></ul></section>
@@ -73,7 +75,8 @@
 
 <section class="forge" id="forge" hidden aria-label="The Forge"></section>
 <section class="brain" id="brain" hidden aria-label="Amaterasu"></section>
-<section class="ws" id="ws" hidden aria-label="Workstation">
+<section class="lantern" id="lantern" hidden aria-label="The Lantern"></section>
+<section class="ws" id="ws" hidden aria-label="Watchfire">
   <nav class="wsnav" id="wsnav" aria-label="Businesses"></nav>
   <div class="wsmain" id="wsmain"><p class="empty">Loading the businesses…</p></div>
 </section>
@@ -93,7 +96,7 @@
   <span class="dock-title">Runs &amp; terminals</span>
   <div id="jobs" class="jobs"></div>
   <div class="dock-actions">
-    <label class="focus" title="The business Pyrex is working on: new terminals open in its folder, business skills start with it, and opening a business in the Workstation sets it">Focus <select id="termrepo" aria-label="Focus: the business Pyrex is working on"></select></label>
+    <label class="focus" title="The business Pyrex is working on: new terminals open in its folder, business skills start with it, and opening a business in the Watchfire sets it">Focus <select id="termrepo" aria-label="Focus: the business Pyrex is working on"></select></label>
     <button type="button" id="termtoggle" hidden>Terminals</button>
     <button type="button" id="newterm">+ New terminal</button>
     <button type="button" id="pull" title="git pull every repo">Pull repos</button>
@@ -114,6 +117,7 @@
 <script src="/fold.js"></script>
 <script src="/ws.js" type="module"></script>
 <script src="/forge.js" type="module"></script>
+<script src="/lantern.js" type="module"></script>
 <script src="/hud.js" type="module"></script>
 <script src="/presence.js" defer></script>
 <script src="/holosign.js" defer></script>

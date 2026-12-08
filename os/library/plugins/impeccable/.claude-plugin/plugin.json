@@ -1,0 +1,10 @@
+{
+  "name": "impeccable",
+  "version": "4.7.0",
+  "description": "Paul Bakaus's Impeccable design rules and 24 commands (audit, critique, polish, typeset, layout…), rules only: the auto-running engine and its hooks are left out.",
+  "homepage": "https://github.com/pbakaus/impeccable",
+  "author": {
+    "name": "Paul Bakaus",
+    "url": "https://github.com/pbakaus"
+  }
+}

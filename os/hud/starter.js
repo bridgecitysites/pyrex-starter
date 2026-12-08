@@ -79,7 +79,7 @@
         <p class="rolewho" id="sp-who">${esc((T[p.role] || T.general).who)}</p>
         <button type="button" class="btn yes" data-ssave>Save</button> <span class="dim" id="sp-msg"></span></section>
       <section class="sblock"><h3>Projects I follow <span class="dim">${p.projects.length}</span></h3>
-        ${p.projects.length ? `<ul class="sprojects">${p.projects.map(x => `<li><div><input class="spname" data-prename="${esc(x.key)}" value="${esc(x.name)}" maxlength="80" aria-label="Name"><small>${esc(kind(x.source))}</small></div>
+        ${p.projects.length ? `<ul class="sprojects">${p.projects.map(x => `<li><div><input class="spname" data-prename="${esc(x.key)}" value="${esc(x.name)}" maxlength="80" aria-label="Name"><button type="button" class="mini" data-prensave="${esc(x.key)}">Save name</button><small>${esc(kind(x.source))}</small></div>
           ${roleSel(x.template || p.role, `data-ptemplate="${esc(x.key)}" aria-label="Template for ${esc(x.name)}"`)}
           <button type="button" class="mini" data-premove="${esc(x.key)}">Unlink</button></li>`).join("")}</ul>` : '<p class="empty">Nothing linked yet.</p>'}
       </section>
@@ -99,10 +99,11 @@
     const done = async (r, id, again) => { if (!r || !r.ok) return msg(id, (r && r.error) || "That didn't save.", true); await H().reload(); if (window.pyrexWS && window.pyrexWS.reload) window.pyrexWS.reload(); if (again) open(again); else msg(id, "Saved."); };
     $("#mbody").onchange = async (e) => {
       const t = e.target.dataset.ptemplate; if (t) return done(await api("/api/profile", { action: "updateProject", key: t, project: { template: e.target.value } }), "#sp-linkmsg");
-      const n = e.target.dataset.prename; if (n && e.target.value.trim()) return done(await api("/api/profile", { action: "updateProject", key: n, project: { name: e.target.value.trim() } }), "#sp-linkmsg");
     };
     $("#mbody").onclick = async (e) => {
       const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.prensave) { const inp = $(`[data-prename="${CSS.escape(b.dataset.prensave)}"]`); if (!inp || !inp.value.trim()) return msg("#sp-linkmsg", "Type a name first.", true);
+        b.disabled = true; b.textContent = "Saving…"; return done(await api("/api/profile", { action: "updateProject", key: b.dataset.prensave, project: { name: inp.value.trim() } }), "#sp-linkmsg"); }
       if (b.dataset.ssave !== undefined) {
         const city = $("#sp-city").value.trim(), ll = CITIES[city] || (/^(-?\d+(\.\d+)?)\s*,\s*(-?\d+(\.\d+)?)$/.exec(city) ? city.split(",").map(Number) : null);
         const fields = { name: $("#sp-name").value, job: $("#sp-job").value, role: $("#sp-role").value, about: $("#sp-about").value, location: city ? { city: ll && !CITIES[city] ? "Home" : city, lat: ll ? ll[0] : null, lon: ll ? ll[1] : null } : null };

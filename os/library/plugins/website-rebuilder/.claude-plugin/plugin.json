@@ -1,0 +1,10 @@
+{
+  "name": "website-rebuilder",
+  "version": "1.0.0",
+  "description": "Finds local businesses with outdated sites, checks they're still alive, rebuilds 4 pages from their real content and makes a before/after pitch card. Vendored at f8e1888.",
+  "homepage": "https://github.com/pantheonmarketing/claude-website-rebuilder/tree/f8e18884aa1f7d677c71fffc6cec79b678826e99",
+  "author": {
+    "name": "Jonny West",
+    "url": "https://github.com/pantheonmarketing"
+  }
+}

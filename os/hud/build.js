@@ -32,14 +32,14 @@
       e.target.disabled = true; e.target.textContent = "Building…";
       const r = await api("/api/build/apply", { blueprint: bp }).catch(() => ({ ok: false, error: "The bridge didn't answer." }));
       if (!r.ok) { d.querySelector("div:last-child").insertAdjacentHTML("beforeend", ` <span class="fix">${esc(r.error || "That didn't build.")}</span>`); e.target.disabled = false; e.target.textContent = "Try again"; return; }
-      d.innerHTML = `<span class="ok">Built: ${esc(bp.project.name)}. Its board, numbers${bp.money ? ", money tab" : ""}${deps.length ? " and agent team" : ""} are in the Workstation${bp.firstSteps.length ? `, with ${bp.firstSteps.length} first steps on the board` : ""}.</span>
+      d.innerHTML = `<span class="ok">Built: ${esc(bp.project.name)}. Its board, numbers${bp.money ? ", money tab" : ""}${deps.length ? " and agent team" : ""} are in the Watchfire${bp.firstSteps.length ? `, with ${bp.firstSteps.length} first steps on the board` : ""}.</span>
         <div><button type="button" class="btn yes" data-bpopen>Open it</button></div>`;
       d.querySelector("[data-bpopen]").onclick = () => window.pyrexWS && window.pyrexWS.open(r.key);
       if (H().reload) await H().reload(); if (window.pyrexWS && window.pyrexWS.reload) window.pyrexWS.reload();
       if (H().isSpeaking && H().isSpeaking()) H().speak(`${bp.project.name} is built.`);
     };
   }
-  // start a build conversation (Settings, the tour, the Workstation's empty state)
+  // start a build conversation (Settings, the tour, the Watchfire's empty state)
   function start(what) {
     if (window.pyrexWS && window.pyrexWS.isOpen && window.pyrexWS.isOpen()) window.pyrexWS.close();
     const msg = what ? `Let's set up ${what}. Tell me what it is, who it's for, and what a good first 90 days looks like.`

@@ -1,11 +1,16 @@
-// THE FORGE: where the owner gets work done on a business (owner, Dec 4).
-// The Workstation shows each business; the Forge is where it changes. Pick a business, pick or write a brief,
+// THE FORGE: where the owner gets work done on a business (owner, Dec 4; the Studio moved in on Dec 7: "the Forge is
+// where we're supposed to actually work on things", the Watchfire is for looking).
+// Now: the Studio fills the middle (the work shown live: a website as whole-page pictures or live pages, or the file being
+// written, beside the Claude Code session and a talk bar). The left column keeps the business picker, quick briefs
+// (they go into the talk bar; you press Send), work orders, what's waiting, and git's changes with their diffs.
+// The Watchfire shows each business; the Forge is where it changes. Pick a business, pick or write a brief,
 // and Pyrex opens a real Claude Code session in that business's folder with the brief typed in. You read it and
 // press Enter yourself. Claude Code then works under that repo's own CLAUDE.md and asks before anything risky.
 // Changes, beside it, shows what the session changed (git, read-only) and lets you read each file's diff.
 // Work orders are your own to-do list per business, kept in the vault.
 // Built from how agent workspaces are laid out (Conductor, Claude Code desktop): a brief, a session, a diff to review.
 import { placeOrb, glowSprite, holoPoint, hideSilently as wsHide } from "./ws.js";
+import { html as studioHTML, mount as studioMount, release as studioRelease, fill as studioFill } from "./studio.js";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -17,7 +22,6 @@ const still = matchMedia("(prefers-reduced-motion: reduce)");
 const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
 
 let BIZ = [], ORDERS = [], CH = null, cur = store("pyrex.forge.biz") || null, poll = 0, from = "main";
-const termHome = document.createComment("terminal home");
 
 // ---------- the briefs ----------
 const BRIEFS = [
@@ -30,12 +34,14 @@ const BRIEFS = [
 ];
 
 // ---------- open / close ----------
-export async function open() {
-  if (document.body.dataset.page === "forge") return;
+export async function open(key) {
+  if (typeof key === "string" && key) { cur = key; store("pyrex.forge.biz", cur); }
+  if (document.body.dataset.page === "forge") { await load(); render(); return; }
   from = document.body.dataset.page || "main";
   await steam(true);
   if (from === "ws") wsHide();
   if (from === "amaterasu" && window.pyrexBrain) window.pyrexBrain.hideSilently();
+  if (from === "lantern" && window.pyrexLantern) window.pyrexLantern.hideSilently();
   document.body.dataset.page = "forge"; $("#forge").hidden = false; setBtn(true);
   await load(); render();
   clearInterval(poll); poll = setInterval(() => { if (document.body.dataset.page === "forge" && !document.hidden) refreshChanges(); }, 6000);
@@ -46,23 +52,15 @@ export async function close() {
   hideSilently();
   document.body.dataset.page = "main";
 }
-export function hideSilently() { $("#forge").hidden = true; setBtn(false); dockTerminal(false); clearInterval(poll); }
-function setBtn(on) { const b = $("#forgebtn"); if (b) { b.setAttribute("aria-pressed", String(on)); b.querySelector(".fl").textContent = on ? "MAIN PAGE" : "THE FORGE"; } }
-
-// the terminal drawer works inside the Forge's middle column while the Forge is open
-function dockTerminal(inForge) {
-  const d = $("#termdrawer"); if (!d) return;
-  if (inForge && !$("#forgeterm")) return;
-  if (inForge) { if (!termHome.parentNode) d.before(termHome); $("#forgeterm").append(d); d.classList.add("docked"); d.hidden = false; }
-  else { d.classList.remove("docked"); if (termHome.parentNode) termHome.after(d); if (HUD().drawer) HUD().drawer(false); }
-  requestAnimationFrame(() => HUD().fit && HUD().fit());
-}
+export function hideSilently() { studioRelease(); $("#forge").hidden = true; setBtn(false); clearInterval(poll); }
+function setBtn(on) { const b = $("#forgebtn"); if (b) { b.setAttribute("aria-pressed", String(on)); b.querySelector(".fl").textContent = on ? "THE HEARTH" : "THE FORGE"; } }
 
 // ---------- data ----------
 async function load() {
   const [b, o] = await Promise.all([jget("/api/biz").catch(() => null), jget("/api/forge/orders").catch(() => [])]);
   BIZ = b && Array.isArray(b.businesses) ? b.businesses.filter(x => x.started && !x.missing) : [];
   BIZ.push({ key: "pyrex", name: "Pyrex itself", stage: "This OS", next: "", waits: [] });
+  if (!(window.pyrexBrand && window.pyrexBrand.starter)) BIZ.push({ key: "skills-library", name: "Skills library", stage: "Every skill we find", next: "", waits: [] });   // the Lantern briefs library work here
   ORDERS = Array.isArray(o) ? o : [];
   if (!cur || !BIZ.some(x => x.key === cur)) cur = (HUD().focusOf && BIZ.some(x => x.key === HUD().focusOf()) ? HUD().focusOf() : (BIZ[0] || {}).key);
   if (!b || !Array.isArray(b.businesses)) $("#forge").dataset.stale = "1"; else delete $("#forge").dataset.stale;
@@ -76,32 +74,27 @@ async function refreshChanges() {
 // ---------- render ----------
 const biz = () => BIZ.find(x => x.key === cur) || BIZ[0] || {};
 function render() {
-  const d = $("#termdrawer"); if (d && termHome.parentNode && d.closest("#forge")) termHome.after(d);   // keep the live terminals out of the part being redrawn
+  studioRelease();   // the docked terminal goes home before the page is redrawn
   const b = biz();
   if ($("#forge").dataset.stale) { $("#forge").innerHTML = `<div class="fstale wcard"><h3>Pyrex needs a restart</h3><p>Double-click <b>Start Pyrex</b>: it replaces the old bridge by itself, and the Forge opens.</p></div>`; return; }
   const orders = ORDERS.filter(o => o.biz === b.key);
   $("#forge").innerHTML = `
   <aside class="fcol fleft">
     <div class="wcard"><h3>Work on</h3><div class="fbiz">${BIZ.map(x => `<button type="button" data-fbiz="${esc(x.key)}" aria-current="${x.key === b.key}"><b>${esc(x.name)}</b><small>${esc(String(x.stage || "").split(/[;(]/)[0].slice(0, 54))}</small>${(x.waits || []).length ? `<em>${x.waits.length}</em>` : ""}</button>`).join("")}</div></div>
+    <div class="wcard fbrief"><h3>Quick briefs</h3><div class="fchips">${BRIEFS.map(([k, n]) => `<button type="button" class="chipbtn" data-fbrief="${k}">${esc(n)}</button>`).join("")}</div>
+      <p class="wmuted">A brief goes into the talk bar for you to finish; nothing is sent until you press Send.</p></div>
     <div class="wcard forders"><h3>Work orders <span class="wmuted">${esc(b.name)}</span></h3>
       <form class="faddorder" autocomplete="off"><input type="text" placeholder="Add something to do for ${esc(b.name)}…" aria-label="New work order"><button type="submit" class="btn">Add</button></form>
       <ul>${orders.map(o => `<li class="${o.done ? "done" : ""}"><button type="button" class="ftick" data-fdone="${esc(o.id)}" aria-label="${o.done ? "Mark not done" : "Mark done"}">${o.done ? "✓" : ""}</button><span>${esc(o.text)}</span>
-        <span class="facts">${o.done ? "" : `<button type="button" class="mini" data-fstart="${esc(o.id)}">Start</button>`}<button type="button" class="mini" data-fdel="${esc(o.id)}" aria-label="Remove">✕</button></span></li>`).join("") || '<li class="empty">Nothing here yet. Add what you want done, then press Start.</li>'}</ul>
+        <span class="facts">${o.done ? "" : `<button type="button" class="mini" data-fstart="${esc(o.id)}">Start</button>`}<button type="button" class="mini" data-fdel="${esc(o.id)}" aria-label="Remove">✕</button></span></li>`).join("") || '<li class="empty">Nothing yet.</li>'}</ul>
       ${(b.waits || []).length ? `<h4>Waiting on you</h4><ol class="waiting">${b.waits.map(w => `<li>${esc(w)}</li>`).join("")}</ol>` : ""}</div>
+    <div class="wcard"><h3>Changes <span class="wmuted">git, live</span></h3><div id="fchanges">${changesHTML()}</div></div>
   </aside>
   <main class="fcol fmid">
-    <header class="fhead"><div><h2>The Forge <span>· ${esc(b.name)}</span></h2><p>Write a brief and start a Claude Code session in this business's folder. Pyrex types the brief; you press Enter. The session follows the repo's own CLAUDE.md and asks before anything risky.</p></div></header>
-    <div class="wcard fbrief"><div class="fchips">${BRIEFS.map(([k, n]) => `<button type="button" class="chipbtn" data-fbrief="${k}">${esc(n)}</button>`).join("")}</div>
-      <textarea id="fbrieftext" rows="3" placeholder="What should Claude Code do in ${esc(b.name)}? Pick a brief above or write your own." aria-label="Brief">${esc(store("pyrex.forge.draft." + b.key) || "")}</textarea>
-      <div class="fgo"><button type="button" class="btn yes" data-fsession>Start the session</button><button type="button" class="btn" data-fblank>Open a blank session</button><span class="wmuted">in <code>${esc(b.key === "pyrex" ? "Pyrex's folder" : "workspace/" + b.key)}</code></span></div></div>
-    <div class="fterm" id="forgeterm"><p class="fempty">Sessions open here. Each tab is Claude Code running in a business's folder on this PC.</p></div>
-  </main>
-  <aside class="fcol fright">
-    <div class="wcard"><h3>Right now</h3><div class="wnext"><p><span>Stage</span>${esc(b.stage || "—")}</p><p><span>Next</span>${esc(b.next || "—")}</p>${b.blocked ? `<p><span>Held by</span>${esc(b.blocked)}</p>` : ""}</div></div>
-    <div class="wcard"><h3>Changes <span class="wmuted">git, live</span></h3><div id="fchanges">${changesHTML()}</div></div>
-    <div class="wcard"><h3>Ground rules</h3><p class="wmuted">Every session reads this business's <code>CLAUDE.md</code> and keeps its approval gates: nothing public, nothing that spends money and no sign-ups without your OK. Nothing is committed or pushed until you agree in the session.</p></div>
-  </aside>`;
-  dockTerminal(true);
+    <header class="fhead"><div><h2>The Forge <span>· ${esc(b.name)}</span></h2><p>See the work as it's built, and tell Claude Code what to do. It follows ${esc(b.name)}'s own CLAUDE.md: nothing public, nothing that spends money and no sign-ups without your OK, and nothing is committed or pushed until you've seen the changes.</p></div></header>
+    ${studioHTML(b)}
+  </main>`;
+  studioMount(b);
   refreshChanges();
 }
 function changesHTML() {
@@ -121,10 +114,8 @@ document.addEventListener("click", async (e) => {
   if (t.id === "forgebtn") return document.body.dataset.page === "forge" ? close() : open();
   if (!t.closest("#forge")) return;
   if (t.dataset.fbiz) { cur = t.dataset.fbiz; store("pyrex.forge.biz", cur); CH = null; HUD().setFocus && HUD().setFocus(cur); render(); return; }
-  if (t.dataset.fbrief) { const b = biz(), f = BRIEFS.find(x => x[0] === t.dataset.fbrief); const ta = $("#fbrieftext"); ta.value = f[2](b); ta.focus(); const i = ta.value.indexOf("___"); if (i >= 0) ta.setSelectionRange(i, i + 3); saveDraft(); return; }
-  if (t.dataset.fsession !== undefined) { const text = $("#fbrieftext").value.trim(); if (!text) { $("#fbrieftext").focus(); return; } if (/___/.test(text)) { $("#fbrieftext").focus(); $("#fbrieftext").setSelectionRange(text.indexOf("___"), text.indexOf("___") + 3); return; } await HUD().startSession(cur, text); return; }
-  if (t.dataset.fblank !== undefined) { await HUD().startSession(cur, ""); return; }
-  if (t.dataset.fstart) { const o = ORDERS.find(x => x.id === t.dataset.fstart); if (o) { const text = `Work order: ${o.text}. Read CLAUDE.md and STATUS.md first, stop at every approval gate, and show me what changed before committing.`; $("#fbrieftext").value = text; saveDraft(); await HUD().startSession(cur, text); } return; }
+  if (t.dataset.fbrief) { const b = biz(), f = BRIEFS.find(x => x[0] === t.dataset.fbrief); studioFill(f[2](b)); return; }
+  if (t.dataset.fstart) { const o = ORDERS.find(x => x.id === t.dataset.fstart); if (o) studioFill(`Work order: ${o.text}. Read CLAUDE.md and STATUS.md first, stop at every approval gate, and show me what changed before committing.`); return; }
   if (t.dataset.fdone) { const o = ORDERS.find(x => x.id === t.dataset.fdone); const r = await jpost("/api/forge/orders", { action: o && o.done ? "undo" : "done", id: t.dataset.fdone }); if (r.ok) { ORDERS = r.orders; render(); } return; }
   if (t.dataset.fdel) { const r = await jpost("/api/forge/orders", { action: "remove", id: t.dataset.fdel }); if (r.ok) { ORDERS = r.orders; render(); } return; }
   if (t.dataset.fdiff) {
@@ -138,8 +129,6 @@ document.addEventListener("submit", async (e) => {
   const inp = f.querySelector("input"); const text = inp.value.trim(); if (!text) return;
   const r = await jpost("/api/forge/orders", { action: "add", biz: cur, text }); if (r.ok) { ORDERS = r.orders; render(); } else HUD().note && HUD().note(r.error);
 });
-document.addEventListener("input", (e) => { if (e.target.id === "fbrieftext") saveDraft(); });
-function saveDraft() { const ta = $("#fbrieftext"); if (ta && cur) store("pyrex.forge.draft." + cur, ta.value); }
 addEventListener("keydown", (e) => { if (e.ctrlKey && e.shiftKey && e.code === "KeyF") { e.preventDefault(); document.body.dataset.page === "forge" ? close() : open(); } });
 
 // ---------- the switch: hologram → fire tornado → it burns away top to bottom → steam fills the room → the Forge ----------
@@ -223,4 +212,6 @@ function steam(inward) {
   });
 }
 
-window.pyrexForge = { open, close, hideSilently, isOpen: () => document.body.dataset.page === "forge" };
+// a brief from another page (the Lantern): open the Forge on that folder with the brief in the talk bar; you press Send
+async function brief(key, text) { await open(key); setTimeout(() => studioFill(text), 400); }
+window.pyrexForge = { open, close, hideSilently, brief, isOpen: () => document.body.dataset.page === "forge" };

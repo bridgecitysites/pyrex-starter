@@ -1,0 +1,10 @@
+{
+  "name": "clip-forge",
+  "version": "1.0.0",
+  "description": "lowdevco's ClipForge: a long video in, edited vertical Shorts, Reels and TikToks out. It scores the moments, waits for approval, then renders with captions, punch-ins and a headline. Vendored at 0b9c504 without the author's build tools.",
+  "homepage": "https://github.com/lowdevco/Clip-Forge/tree/0b9c50477c90c2aa9aaff32994b61e6e8ac55678",
+  "author": {
+    "name": "lowdevco",
+    "url": "https://github.com/lowdevco"
+  }
+}

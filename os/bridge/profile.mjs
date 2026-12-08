@@ -1,6 +1,6 @@
 // The starter edition's memory of its person (vault/profile.json): who they are, what they do, and the
-// projects Pyrex follows. The owner's own Pyrex never reads this file: it only applies when os/edition.json
-// says "starter" (the shareable build made by tools/make-starter.mjs).
+// projects Pyrex follows. In the owner's own Pyrex only its projects (new ventures he built with Pyrex) and custom
+// templates are used; the rest applies when os/edition.json says "starter" (the build made by tools/make_starter.py).
 //
 // A project can be linked to a git repo (cloned from a GitHub URL, or one already on this PC), a plain folder,
 // an Obsidian vault, or nothing at all (Pyrex knows it only from conversation). Pyrex reads linked folders;
@@ -200,7 +200,7 @@ export function codebase(dir) {
 }
 export const codebaseLine = (c) => c ? `${c.files} files (${c.mb} MB), ${c.languages.map(l => l.lang + " " + l.pct + "%").join(", ")}; top folders ${c.folders.map(f => f.name).join(", ")}; ${c.tests ? "has tests" : "no tests found"}; ${c.ci ? "has CI" : "no CI"}${c.monorepo ? "; monorepo" : ""}; ${c.todo} TODO/FIXME; ${c.people90} people committed in 90 days` : "";
 
-// ---------- the Workstation's records, in the same shape as the owner's businesses ----------
+// ---------- the Watchfire's records, in the same shape as the owner's businesses ----------
 let cache = null, cacheAt = 0;
 export function projects(books, fresh = false) {
   if (!fresh && cache && Date.now() - cacheAt < 20000) return cache;

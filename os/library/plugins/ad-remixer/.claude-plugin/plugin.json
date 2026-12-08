@@ -1,0 +1,9 @@
+{
+  "name": "ad-remixer",
+  "version": "1.0.1",
+  "description": "Turns filmed hooks, bodies and calls to action into every ad combination with FFmpeg, named so ad results trace back to each part, and ranks the parts from the platform's report.",
+  "author": {
+    "name": "Bridge City Sites"
+  },
+  "homepage": "https://github.com/bridgecitysites/skills-library/tree/main/plugins/ad-remixer"
+}

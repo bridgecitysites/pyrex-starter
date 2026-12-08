@@ -2,7 +2,7 @@
 const NEEDS_RESTART = '<span class="hot">PYREX NEEDS A RESTART TO LOAD ITS UPDATE</span>  ·  double-click <b>Start Pyrex</b> (it replaces the old bridge by itself)';
 // every button that needs Pyrex's state says so plainly when it isn't there, instead of doing nothing
 const needS = (title) => { if (S) return false; modal(title, `<p>${NEEDS_RESTART}</p><p class="dim">The page is newer than the bridge running on this PC, so the bridge can't answer it yet.</p>`); return true; };
-const HUD_BUILD = "2026-12-07.1";   // must match the bridge's BUILD (server.mjs)
+const HUD_BUILD = "2026-12-08.1";   // must match the bridge's BUILD (server.mjs)
 const TOKEN = document.querySelector('meta[name="pyrex-token"]').content;
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -49,7 +49,7 @@ const BIZNAME = { websites: "Website creation", marketing: "Marketing agency", "
 // the starter edition names its person's own projects
 const bizName = (k) => (S && S.profile && (S.profile.projects.find(p => p.key === k) || {}).name) || (S && S.edition === "starter" ? (k === "pyrex" ? "Pyrex itself" : k) : BIZNAME[k] || k);
 // Focus: the business Pyrex is working on. New terminals open in its repo, business skills offer it first,
-// and opening a business in the Workstation sets it. Saved per browser.
+// and opening a business in the Watchfire sets it. Saved per browser.
 let focus = (() => { try { return localStorage.getItem("pyrex.focus") || "pyrex"; } catch { return "pyrex"; } })();
 function setFocus(k, quiet) {
   if (!k || k === focus || (S && !S.repos.some(r => r.key === k && r.present))) return;
@@ -110,16 +110,17 @@ function render() {
   const before = [...document.querySelectorAll("#vitals .vital b")].map(b => b.textContent);
   queueMicrotask(() => document.querySelectorAll("#vitals .vital b").forEach((b, i) => { if (before.length && before[i] !== b.textContent) { b.classList.remove("ticked"); void b.offsetWidth; b.classList.add("ticked"); } }));
   $("#vitals").innerHTML = [
-    vital("Waiting on you", v.waiting, S.edition === "starter" ? "what your projects wait on you for" : "HQ open items", v.waiting > 0),
+    // (Dec 7) no "Waiting on you" tile: the Waiting on you panel right below already counts and lists them
     vital("Commits, 7d", v.commits7, "every business repo, job-finder excluded", false,
       { series: sr.commits, delta: diff == null ? null : { text: (diff >= 0 ? "▲" : "▼") + Math.abs(diff) + " wk/wk", cls: diff >= 0 ? "up" : "down" }, title: "Commits per day for the last 7 days (git log)" }),
     vital("Runs today", v.runsToday, "skill runs in the vault receipts", false, { series: sr.runs, delta: sr.runs ? { text: sr.runs.reduce((a, b) => a + b, 0) + " this wk" } : null }),
     ...(v.extra ? v.extra.map(x => vital(x.label, x.value, x.source + (x.note ? " · " + x.note : ""), false, x.note ? { delta: { text: x.note, cls: "down" } } : {}))
       : [vital("Web Forge contacted", v.contacted, "from SESSION_LOG scoreboard"), vital("Library", `${v.libraryApproved} / ${v.libraryInbox}`, "approved / inbox")]),
-    tk.status === "ok"
+    // the token tile only when Claude Code was actually used this week; otherwise it measures nothing (owner, Dec 7)
+    tk.status === "ok" && (tk.d7 || tk.h5)
       ? vital("Claude Code tokens, last 5 h", fmtTok(tk.h5), `7 days: ${fmtTok(tk.d7)} fresh, ${fmtTok(tk.cacheRead7)} cache reads · from Claude Code's local logs`, false,
         { cls: "wide tokens", series: tk.series, delta: { text: tk.replies + " replies / 7d" }, title: "Input + output + newly cached tokens, counted from the usage numbers in ~/.claude/projects logs. Not your plan's % (that needs your sign-in token, which Pyrex doesn't read)." })
-      : vital("Claude Code tokens", "—", tk.message || "", false, { cls: "wide tokens" })
+      : ""
   ].join("") + (S.missing.length ? `<small class="empty">Not read: ${esc(S.missing.join("; "))}</small>` : "");
 
   const dir = S.directives;
@@ -300,13 +301,17 @@ const NAV_BIZ = [[/e-?commerce|shop ?#?1|the (store|shop)/i, "e-commerce"], [/ma
 function navigate(text) {
   const t = String(text || "").trim().toLowerCase().replace(/[.!?]+$/, "");
   if (!window.pyrexWS) return false;
-  if (/^(go )?(back|home)$|\b(main page|main screen|home screen|back to (the )?main|close (the )?(workstation|forge|amaterasu|brain|map))\b/.test(t)) { if (window.pyrexForge && window.pyrexForge.isOpen()) window.pyrexForge.close(); else if (window.pyrexBrain && window.pyrexBrain.isOpen()) window.pyrexBrain.close(); else window.pyrexWS.close(); return true; }
+  if (/^(go )?(back|home)$|\b(main page|main screen|home screen|(the )?hearth|back to (the )?main|close (the )?(workstation|watch ?fire|forge|amaterasu|brain|map|lantern|skill finder))\b/.test(t)) { if (window.pyrexLantern && window.pyrexLantern.isOpen()) { window.pyrexLantern.close(); return true; } if (window.pyrexForge && window.pyrexForge.isOpen()) window.pyrexForge.close(); else if (window.pyrexBrain && window.pyrexBrain.isOpen()) window.pyrexBrain.close(); else window.pyrexWS.close(); return true; }
   if (/\b(amaterasu|ama ?terasu|black flame|(the |your )?brain|memory (map|graph)|knowledge (map|graph))\b/.test(t) && /\b(switch|open|go|show|take|pull|enter)\b|^(amaterasu|the brain)$/.test(t)) { if (window.pyrexBrain) window.pyrexBrain.open(); return true; }
+  // the Lantern: "find a skill for product photos" opens it and searches; "open the lantern" just opens it
+  { const f = /^(?:pyrex,? )?(?:can you )?(?:find|hunt for|look for|search for|get) (?:me )?(?:a |an |some )?(?:new )?(?:claude )?(?:skills?|plugins?|mcp(?: servers?)?|tools?) (?:for|to|that|which|about|on) (.{3,120})$/.exec(t) || /^(?:pyrex,? )?search (?:the )?(?:lantern|skills?) for (.{3,120})$/.exec(t);
+    if (f && window.pyrexLantern) { window.pyrexLantern.open(f[1]); return true; } }
+  if (/\b(the )?lantern\b|\bskill ?finder\b/.test(t) && /\b(switch|open|go|show|take|pull|enter)\b|^(the )?(lantern|skill ?finder)$/.test(t)) { if (window.pyrexLantern) window.pyrexLantern.open(); return true; }
   if (/\b(the )?forge\b|\bworkshop\b/.test(t) && /\b(switch|open|go|show|take|pull|enter)\b|^(the )?forge$/.test(t)) { if (window.pyrexForge) window.pyrexForge.open(); return true; }
   const m = /^(?:pyrex,? )?(?:open|show( me)?|go to|switch to|take me to|pull up)\s+(?:the\s+)?(.+?)(?:\s+(?:tab|page|business))?$/.exec(t);
   if (m && S && S.profile) { for (const x of S.profile.projects) if (m[2].includes(x.name.toLowerCase())) { window.pyrexWS.open(x.key); return true; } }   // the starter edition's own projects
-  else if (m) { for (const [re, key] of NAV_BIZ) if (re.test(m[2]) && !/workstation/.test(m[2])) { window.pyrexWS.open(key); return true; } }
-  if (/\bwork ?station\b/.test(t) && /\b(switch|open|go|show|take|pull)\b|^work ?station$/.test(t)) { window.pyrexWS.open(); return true; }
+  else if (m) { for (const [re, key] of NAV_BIZ) if (re.test(m[2]) && !/workstation|watch ?fire/.test(m[2])) { window.pyrexWS.open(key); return true; } }
+  if (/\bwork ?station\b|\bwatch ?fire\b/.test(t) && /\b(switch|open|go|show|take|pull)\b|^(the )?(work ?station|watch ?fire)$/.test(t)) { window.pyrexWS.open(); return true; }
   return false;
 }
 async function ask(text, via = "typed") {
@@ -404,6 +409,7 @@ document.addEventListener("keydown", (e) => {
 // ---------- modal + markdown ----------
 function modal(title, html, jobId) { $("#mtitle").textContent = title; $("#mbody").innerHTML = html; $("#modal").dataset.job = jobId || ""; if (!$("#modal").open) $("#modal").showModal(); }
 $("#mclose").addEventListener("click", () => $("#modal").close());
+window.pyrexMD = (src) => md(src);   // the Studio shows markdown files the same way as reports
 function md(src) {
   const lines = String(src || "").replace(/^---[\s\S]*?\n---\n/, "").split(/\r?\n/); let out = "", list = null, para = [];
   const inline = (t) => esc(t).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
@@ -443,7 +449,82 @@ $("#browse").addEventListener("click", () => { if (needS("All skills")) return;
   const drawCore = (L) => { core.innerHTML = `<h4>Core skills <span class="dim">always installed in every Pyrex · switch any off</span></h4><div class="corelist">${L.map(c => `<label class="corerow"><span><b>${esc(c.name)}</b><small>${esc(c.description)}</small></span><span class="tog"><input type="checkbox" data-core="${esc(c.name)}" ${c.on ? "checked" : ""}><i></i></span></label>`).join("")}</div>`; };
   jget("/api/core").then(c => drawCore(c.list || [])).catch(() => {});
   core.addEventListener("change", async (e) => { const t = e.target; if (!t.dataset.core) return; const r = await jpost("/api/core/toggle", { name: t.dataset.core, on: t.checked }); if (r.ok) drawCore(r.skills); else t.checked = !t.checked; });
+  // the whole skills library: every set here, each one on or off (shelf.mjs); and Add skill
+  const lib = document.createElement("section"); lib.className = "coresk libsk"; core.after(lib);
+  const drawLib = (L, note) => {
+    const sets = L.sets || [], on = sets.filter(x => x.on).length;
+    lib.innerHTML = `<h4>Skills library <span class="dim">${sets.length} sets from ${esc(L.source)} · ${on} on · off until you turn them on</span> <button type="button" class="btn yes" data-addskill>Add skill</button></h4>
+      ${note ? `<p class="${note.bad ? "fix" : "ok"}">${esc(note.text)}</p>` : ""}
+      <input class="search" id="libfilter" placeholder="Filter the library…" aria-label="Filter the library">
+      <div class="corelist" id="liblist">${sets.map(x => `<label class="corerow lib" data-libname="${esc(x.name)}"><span><b>${esc(x.name)}</b><small>${esc(x.description)}</small>${x.on && x.scan ? `<em class="${x.scan.verdict}">${esc(x.scan.summary)}</em>` : ""}</span>${x.core ? `<span class="dim">core · always installed</span>` : `<span class="tog"><input type="checkbox" data-libset="${esc(x.name)}" ${x.on ? "checked" : ""}><i></i></span>`}</label>`).join("")}
+      ${(L.added || []).map(x => `<div class="corerow lib added"><span><b>${esc(x.name)}</b><small>Added from ${esc(x.source || "a link")}: ${esc((x.skills || []).join(", "))}</small></span><button type="button" class="mini" data-libremove="${esc(x.name)}">Remove</button></div>`).join("")}</div>
+      <p class="dim">Turning a set on runs Pyrex's quick check on it first, then copies its skills where Claude Code finds them (Pyrex's terminals and chats). Its hooks and MCP servers are never turned on here. For a deeper check, run the skill-inspector skill in a terminal.</p>`;
+    $("#libfilter").oninput = (e) => { const q = e.target.value.toLowerCase(); lib.querySelectorAll("[data-libname]").forEach(r => { r.hidden = !r.textContent.toLowerCase().includes(q); }); };
+  };
+  const loadLib = (note) => jget("/api/shelf").then(L => drawLib(L, note)).catch(() => { lib.innerHTML = '<p class="dim">The skills library isn\'t here yet.</p>'; });
+  loadLib();
+  lib.addEventListener("change", async (e) => {
+    const t = e.target; if (!t.dataset.libset) return; const name = t.dataset.libset, on = t.checked; t.disabled = true;
+    const row = t.closest(".corerow"); row.classList.add("busy");
+    let r = await jpost("/api/shelf/set", { name, on }).catch(() => ({ ok: false, error: "The bridge didn't answer." }));
+    if (r.needsOverride) {
+      const yes = await askForm(`Check before turning on ${name}`, `<p class="fix">${esc(r.scan.summary)}</p><ul>${r.scan.high.map(h => `<li><b>${esc(h.file)}</b>: ${esc(h.why)}</li>`).join("")}</ul><p>Turn it on only if you've read these and trust it.</p>`, "Turn it on anyway");
+      if (yes !== null) r = await jpost("/api/shelf/set", { name, on: true, override: true }); else r = { ok: false, error: "Left off." };
+    }
+    loadLib({ text: r.ok ? (r.note || "Done.") : r.error, bad: !r.ok });
+  });
+  lib.addEventListener("click", async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.libremove) { await jpost("/api/shelf/remove", { name: b.dataset.libremove }); return loadLib({ text: "Removed." }); }
+    if (b.dataset.addskill !== undefined) addSkill();
+  });
 });
+// Add skill: from a link (Pyrex downloads and checks it first) or described in words (typed or spoken)
+async function addSkill() {
+  modal("Add skill", `<div class="addskill"><nav class="seg"><button type="button" data-as="link" aria-current="true">From a link</button><button type="button" data-as="say">Describe it</button></nav>
+    <section data-asp="link"><p>Paste a link to a GitHub repo with skills in it (or a folder in one). Pyrex downloads it to a side folder, checks every file, and shows you what it found. Nothing is turned on until you press Add.</p>
+      <div class="srow"><input id="aslink" class="search" placeholder="https://github.com/someone/their-skills" spellcheck="false"><button type="button" class="btn yes" data-ascheck>Check it</button></div><div id="asres"></div></section>
+    <section data-asp="say" hidden><p>Say or type what the skill should do, when you'd use it, and what it should give you. Pyrex writes it as a safe skill (it can read and research, and writes only to its notes) and shows it to you first.</p>
+      <textarea id="astext" rows="5" class="search" placeholder="e.g. Every Friday, look at my listings board and write a short summary of what moved, what's stuck, and three calls to make Monday."></textarea>
+      <p><button type="button" class="btn" data-asmic>🎙 Talk</button> <button type="button" class="btn yes" data-asdraft>Write the skill</button></p><div id="asdraft"></div></section></div>`);
+  let pending = null;
+  $("#mbody").onclick = async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.as) { document.querySelectorAll("[data-as]").forEach(x => x.setAttribute("aria-current", String(x === b))); document.querySelectorAll("[data-asp]").forEach(x => { x.hidden = x.dataset.asp !== b.dataset.as; }); return; }
+    if (b.dataset.ascheck !== undefined) {
+      const out = $("#asres"); out.innerHTML = '<p class="dim">Downloading and checking…</p>'; b.disabled = true;
+      const r = await jpost("/api/shelf/link", { url: $("#aslink").value.trim() }).catch(() => ({ ok: false, error: "The bridge didn't answer." })); b.disabled = false;
+      if (!r.ok) { out.innerHTML = `<p class="fix">${esc(r.error)}</p>`; return; }
+      pending = r; const sc = r.scan;
+      out.innerHTML = `<p><b>${esc(r.source)}</b> <span class="dim">at ${esc(r.sha)}</span>: ${r.skills.length} skill${r.skills.length > 1 ? "s" : ""} (${esc(r.skills.join(", "))})</p>
+        <p class="${sc.verdict === "hold" ? "fix" : sc.verdict === "caution" ? "warn" : "ok"}">${esc(sc.summary)}</p>
+        ${sc.high.length || sc.medium.length ? `<ul class="scanlist">${[...sc.high.map(h => [h, "high"]), ...sc.medium.slice(0, 12).map(h => [h, "med"])].map(([h, k]) => `<li class="${k}"><b>${esc(h.file)}</b>: ${esc(h.why)}</li>`).join("")}</ul>` : ""}
+        <p><button type="button" class="btn yes" data-asadd>${sc.verdict === "hold" ? "Add anyway" : "Add"}</button> <span class="dim">Only add skills from people you trust.</span></p>`;
+      return;
+    }
+    if (b.dataset.asadd !== undefined && pending) {
+      const r = await jpost("/api/shelf/link/confirm", { token: pending.token, override: pending.scan.verdict === "hold" });
+      $("#asres").innerHTML = `<p class="${r.ok ? "ok" : "fix"}">${esc(r.ok ? r.note : r.error)}</p>`; if (r.ok) load(true); return;
+    }
+    if (b.dataset.asmic !== undefined) {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) { $("#asdraft").innerHTML = '<p class="dim">This window can\'t take dictation; type it instead.</p>'; return; }
+      const rec = new SR(); rec.lang = "en-US"; rec.interimResults = true; b.textContent = "🎙 Listening…"; const base = $("#astext").value;
+      rec.onresult = (ev) => { $("#astext").value = (base ? base + " " : "") + [...ev.results].map(x => x[0].transcript).join(" "); };
+      rec.onend = () => { b.textContent = "🎙 Talk"; }; rec.start(); return;
+    }
+    if (b.dataset.asdraft !== undefined) {
+      const out = $("#asdraft"); out.innerHTML = '<p class="dim">Writing it…</p>'; b.disabled = true;
+      const r = await jpost("/api/skills/describe", { text: $("#astext").value }).catch(() => ({ ok: false, error: "The bridge didn't answer." })); b.disabled = false;
+      if (!r.ok) { out.innerHTML = `<p class="fix">${esc(r.error)}</p>`; return; }
+      pending = r.skill;
+      out.innerHTML = `<p><b>${esc(r.skill.name)}</b>: ${esc(r.skill.description)}</p><details open><summary>What it does</summary><pre class="skillpre">${esc(r.skill.body)}</pre></details>
+        <p><button type="button" class="btn yes" data-ascreate>Make it a skill</button> <span class="dim">Safe by design: reads and researches, writes only to its notes in the vault.</span></p>`;
+      return;
+    }
+    if (b.dataset.ascreate !== undefined && pending) { const r = await jpost("/api/learn/create", { skill: pending }); $("#asdraft").innerHTML = `<p class="${r.ok ? "ok" : "fix"}">${esc(r.ok ? `Made ${r.name}. Find it under Browse all skills, or say "run ${r.name}".` : r.error)}</p>`; if (r.ok) load(true); }
+  };
+}
+window.pyrexAddSkill = addSkill;
 $("#training").addEventListener("click", () => { if (needS("Training log")) return;
   const t = S.training; const days = t[0] ? t[0].days : [];
   modal("Training log", `<p>Use each skill by hand for a week. Mark a run “Needed a fix” when you had to correct it. Three clean runs earns a schedule.</p>
@@ -699,7 +780,7 @@ async function openSettings(tab = "pyrex") {
         "Opens Claude Code in a Pyrex terminal with the command typed in. Press Enter, then follow the sign-in in your browser. Pyrex never sees your password.")],
     build: ["Build and learn", () =>
       row("Start something new", `<button type="button" class="btn yes" data-bstart>Talk Pyrex through a new business or project</button>`, "Pyrex asks a few questions, then shows the board, the numbers, the money tab and an AI agent team for it. Nothing is set up until you press Build.") +
-      ((st.edition !== "starter") ? row("New ventures", `<div id="venlist" class="dim">Loading…</div>`, "Businesses started with Pyrex. They sit beside the Bridge City businesses in the Workstation.") : "") +
+      ((st.edition !== "starter") ? row("New ventures", `<div id="venlist" class="dim">Loading…</div>`, "Businesses started with Pyrex. They sit beside the Bridge City businesses in the Watchfire.") : "") +
       row("Learn from my habits", `<button type="button" class="btn" data-learnnow>Look now</button>`, "Pyrex reads what you've asked over three weeks. Anything you ask for again and again (on two or more days) is offered as a new skill, once a day. You read it before it's made.") +
       row("Core skills", `<div id="corelist" class="dim">Checking…</div>`, "Always installed in every Pyrex and put back if they go missing: short answers (caveman, i-have-adhd), the smallest code change (ponytail), copy that sounds human (humanizer), checking a skill before it's added (skill-inspector), keeping Claude's setup lean, and Anthropic's security scanner.")],
 
@@ -713,18 +794,20 @@ async function openSettings(tab = "pyrex") {
       row("Token meter", tog("tokenMeter", st.tokenMeter), "Counts Claude Code tokens from its local logs (numbers only).")],
     look: ["Look and motion", () =>
       row("Motion", sel("motion", [["full", "Full"], ["calm", "Calm (less lean)"], ["still", "Still (no lean)"]], look("motion"), 'data-local="1"'), "How much the hologram leans toward your mouse.") +
-      row("Page switch", sel("switchAnim", [["full", "Full fire"], ["quick", "Quick fire"], ["off", "Off (a fade)"]], look("switchAnim"), 'data-local="1"'), "The animation between the main page, the Workstation and the Forge.") +
+      row("Page switch", sel("switchAnim", [["full", "Full fire"], ["quick", "Quick fire"], ["off", "Off (a fade)"]], look("switchAnim"), 'data-local="1"'), "The animation between the Hearth, the Watchfire and the Forge.") +
       row("Panel glass", `<input type="range" min="0" max="40" step="1" value="${esc(look("glass"))}" data-lookrange="glass"> <b id="glassv">${esc(look("glass"))}%</b>`, "How dark the panels are behind their text. Lower is more see-through.") +
-      row("Hologram behind the Workstation", tog("wsHolo", look("wsHolo") === "on", true), "") +
+      row("Hologram behind the Watchfire", tog("wsHolo", look("wsHolo") === "on", true), "") +
       row("Boxes", `<button type="button" class="btn" data-editboxes>Edit boxes</button> <button type="button" class="mini" data-resetboxes>Reset sizes</button>`, "Drag any box's edges to make it bigger or smaller, so less scrolling. Sizes are kept on this PC.") +
       row("Sound of the page switch", `<input type="range" min="0" max="100" step="5" value="${esc(look("sound"))}" data-lookrange="sound"> <b id="soundv">${esc(look("sound"))}%</b> <button type="button" class="mini" data-testsound>Play</button>`, "The rush of fire when you switch pages. 0 turns it off.")],
     screen: ["Window", () =>
       row("Open on screen", sel("hudScreen", [["auto", "Largest screen that isn't the main one"], ["primary", "Main screen"], ["1", "Screen 1 (left)"], ["2", "Screen 2"], ["3", "Screen 3"]], st.hudScreen), "Takes effect the next time you start Pyrex.") +
       row("Dashboard buttons", `<button type="button" class="btn" data-opencustomize>Customize the skill buttons</button>`, "") +
-      row("Phone access", `<input type="text" data-set="remoteHosts" placeholder="your-pc.tailXXXX.ts.net" value="${esc((st.remoteHosts || [])[0] || "")}" spellcheck="false" style="min-width:20rem">`, "Your PC's Tailscale name, so your phone can open Pyrex through Tailscale (only your own signed-in devices can). Empty turns it off. Takes effect the next time you start Pyrex. Steps: docs/phone-access.md.")],
+      row("Phone access", `<input type="text" data-set="remoteHosts" placeholder="your-pc.tailXXXX.ts.net" value="${esc((st.remoteHosts || [])[0] || "")}" spellcheck="false" style="min-width:20rem">`, "Your PC's Tailscale name, so your phone can open Pyrex through Tailscale (only your own signed-in devices can). Empty turns it off. Works as soon as it's saved. Easier: Settings → Phone does all of this for you.")],
+    // Pyrex on your phone: every Pyrex can have its own (phone.mjs). Done at the PC, through Tailscale.
+    phone: ["Phone", () => `<div id="phonebox" class="dim">Checking Tailscale…</div>`],
     help: ["Help", () =>
       `<div class="helphub">
-        <button type="button" class="hcard" data-tour><i>◎</i><b>Take the tour</b><small>Seven short steps: each part of the main page lights up and says what it does. Click anywhere or Next to go on.</small></button>
+        <button type="button" class="hcard" data-tour><i>◎</i><b>Take the tour</b><small>Seven short steps: each part of the Hearth lights up and says what it does. Click anywhere or Next to go on.</small></button>
         <button type="button" class="hcard" data-calib><i>⟳</i><b>Calibrate Pyrex</b><small>Six steps that set Pyrex up around you: who you are, your work, what to watch, how it talks, power-ups.</small></button>
         <button type="button" class="hcard" data-help><i>?</i><b>Help mode</b><small>A small sphere sits on every box of the page you're on; point at one to read what it's for. Press ? anywhere.</small></button>
         <button type="button" class="hcard" data-guide><i>☰</i><b>Guide</b><small>Every page and every part in one searchable list, with keyboard shortcuts. Tour any page from there.</small></button>
@@ -747,7 +830,33 @@ async function openSettings(tab = "pyrex") {
   const render = (t) => {
     $("#mbody").innerHTML = `<div class="settings"><nav>${Object.entries(TABS).map(([k, [n]]) => `<button type="button" data-settab="${k}" aria-current="${k === t}">${esc(n)}</button>`).join("")}</nav>
       <section>${TABS[t][1]()}<p class="dim" id="setmsg"></p></section></div>`;
+    addSaves();
   };
+  // Every text field in Settings gets its own Save button and a state beside it (owner, Dec 7: pasting the phone
+  // address with no Save left him unsure it was kept). Typing marks it "Not saved yet"; Save or Enter saves it.
+  const TEXTSEL = 'input[type="text"][data-set], input[data-vtext], input[data-looktext], #shrepo';
+  function addSaves() {
+    for (const el of $("#mbody").querySelectorAll(TEXTSEL)) {
+      if (el.nextElementSibling && el.nextElementSibling.classList.contains("fsave")) continue;
+      el.dataset.saved = el.value;
+      el.insertAdjacentHTML("afterend", `<button type="button" class="btn yes fsave" disabled>Save</button><span class="fstate" aria-live="polite"></span>`);
+    }
+  }
+  const fieldState = (el, t, cls) => { const s = el.nextElementSibling && el.nextElementSibling.nextElementSibling; if (s && s.classList.contains("fstate")) { s.textContent = t; s.className = "fstate " + (cls || ""); } };
+  async function saveField(el) {
+    const btn = el.nextElementSibling; if (btn) { btn.disabled = true; btn.textContent = "Saving…"; }
+    $("#setmsg").textContent = ""; $("#setmsg").className = "dim";
+    await changeHandler({ target: el, viaSave: true });
+    // some saves redraw the tab: find the field again by what it saves
+    const sel = el.id ? "#" + el.id : el.dataset.set ? `[data-set="${el.dataset.set}"]` : el.dataset.vtext ? `[data-vtext="${el.dataset.vtext}"]` : `[data-looktext="${el.dataset.looktext}"]`;
+    const now = $("#mbody").querySelector(sel) || el, nb = now.nextElementSibling, val = el.value;
+    const bad = $("#setmsg") && $("#setmsg").classList.contains("fix");
+    if (nb && nb.classList.contains("fsave")) nb.textContent = "Save";
+    if (bad) { if (nb) nb.disabled = false; fieldState(now, "Not saved: " + $("#setmsg").textContent, "fix"); }
+    else { now.dataset.saved = now.value = val; if (nb) nb.disabled = true; fieldState(now, val.trim() ? "✓ Saved" : "✓ Saved (cleared)", "ok"); }
+  }
+  if (!TABS[tab]) tab = "pyrex";   // a tab this edition doesn't have (e.g. Updates in the owner's Pyrex) opens the first one
+  window.pyrexSettingsTabs = Object.fromEntries(Object.entries(TABS).map(([k, [n]]) => [k, n]));
   modal("Settings", ""); render(tab); setTimeout(() => after(tab), 0);
   const msg = (t, bad) => { const m = $("#setmsg"); if (m) { m.textContent = t; m.className = bad ? "fix" : "dim"; } };
   $("#mbody").onclick = async (e) => {
@@ -774,6 +883,14 @@ async function openSettings(tab = "pyrex") {
     if (b.dataset.claude) { $("#modal").close(); addMsg(`Opening Claude Code with ${b.dataset.claude} typed in. Press Enter in the terminal${b.dataset.claude === "/login" ? ", then finish signing in in your browser" : ""}.`, "pyrex"); startSession("pyrex", b.dataset.claude); return; }
     if (b.dataset.bstart !== undefined) { $("#modal").close(); if (window.pyrexBuild) window.pyrexBuild.start(); return; }
     if (b.dataset.learnnow !== undefined) { $("#modal").close(); if (window.pyrexBuild) window.pyrexBuild.habits(true); return; }
+    if (b.dataset.phcheck !== undefined) { drawPhone(await jget("/api/phone").catch(() => null)); return; }
+    if (b.dataset.phconnect !== undefined) {
+      b.disabled = true; b.textContent = "Connecting…"; const r = await jpost("/api/phone/connect").catch(() => ({ ok: false, error: "The bridge didn't answer." }));
+      if (r.enableUrl) { window.open(r.enableUrl, "_blank", "noopener"); drawPhone(await jget("/api/phone").catch(() => null), { text: "Tailscale opened a page in your browser: click Enable for Serve there. Pyrex finishes by itself; press Check again in a moment." }); return; }
+      if (!r.ok) { drawPhone(await jget("/api/phone").catch(() => null), { text: r.error || "That didn't work.", bad: true }); return; }
+      drawPhone(await jget("/api/phone").catch(() => null), { text: "Done. Now steps 3 and 4 on your phone." }); load(true); return;
+    }
+    if (b.dataset.phstop !== undefined) { const r = await jpost("/api/phone/stop"); drawPhone(await jget("/api/phone").catch(() => null), { text: r.note || "Off." }); load(true); return; }
     if (b.dataset.updcheck !== undefined) { msg("Checking…"); drawUpdates(await jpost("/api/update/check")); return msg(""); }
     if (b.dataset.updapply !== undefined) {
       b.disabled = true; b.textContent = "Updating…"; const r = await jpost("/api/update/apply").catch(() => ({ ok: false, error: "The bridge didn't answer." }));
@@ -799,10 +916,27 @@ async function openSettings(tab = "pyrex") {
     if (b.dataset.library !== undefined) { $("#modal").close(); if (window.pyrexTour) setTimeout(() => window.pyrexTour.library(), 50); return; }
     if (b.dataset.calib !== undefined) { $("#modal").close(); if (window.pyrexCalibrate) setTimeout(() => window.pyrexCalibrate.open(), 50); return; }
     if (b.dataset.guide !== undefined) { $("#modal").close(); if (window.pyrexTour) setTimeout(() => window.pyrexTour.guide(), 50); return; }
-    if (b.dataset.resettours !== undefined) { for (const p of ["main", "ws", "forge", "amaterasu"]) localStorageSet("pyrex.tour." + p, ""); return msg("Done. Each page's tour plays the next time you open it."); }
+    if (b.dataset.resettours !== undefined) { for (const p of ["main", "ws", "forge", "amaterasu", "lantern"]) localStorageSet("pyrex.tour." + p, ""); return msg("Done. Each page's tour plays the next time you open it."); }
     if (b.dataset.help !== undefined) { $("#modal").close(); if (window.pyrexTour) window.pyrexTour.help(true); return; }
   };
   const fmtDate = (d) => d ? new Date(d).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+  const drawPhone = (s, note) => { const box = $("#phonebox"); if (!box) return; if (!s) { box.textContent = "The bridge didn't answer."; return; }
+    const step = (n, done, title, body) => `<li class="pstep ${done ? "done" : ""}"><i>${done ? "✓" : n}</i><div><b>${title}</b>${body}</div></li>`;
+    const ready = s.serving && s.accepted && s.url;
+    box.className = ""; box.innerHTML = `<p>Your own Pyrex on your phone: talk to it, hear what's waiting, confirm what it proposes. It goes through <b>Tailscale</b>, a free private network, so your phone reaches only <b>this</b> PC and nobody else's phone can (each person signs in with their own Tailscale account). Nothing is opened to the internet.</p>
+      ${note ? `<p class="${note.bad ? "fix" : "ok"}">${esc(note.text)}</p>` : ""}
+      ${s.funnel ? `<p class="fix">Tailscale Funnel (the public internet) is on for this PC. Pyrex refuses anything that comes through it, but switch it off: in a terminal, <code>tailscale funnel reset</code>.</p>` : ""}
+      <ol class="psteps">
+        ${step(1, s.installed && s.signedIn, "Tailscale on this PC", s.installed ? (s.signedIn ? `<small>Signed in${s.account ? " as " + esc(s.account) : ""}. This PC is <code>${esc(s.name)}</code>.</small>` : `<small>Installed, not signed in: open Tailscale from the taskbar and sign in (Google, Microsoft or GitHub is fine).</small>`)
+          : `<small>Download it from <a href="https://tailscale.com/download" target="_blank" rel="noopener">tailscale.com/download</a>, install, and sign in. Free for personal use. Then press Check again.</small>`)}
+        ${step(2, ready, "Let your phone reach Pyrex", ready ? `<small>On. Pyrex answers at <code>${esc(s.url)}</code> for ${s.logins && s.logins.length ? "devices signed in to Tailscale as <b>" + esc(s.logins.join(", ")) + "</b>" : "your devices"} only.</small>`
+          : `<small>One button: Pyrex asks Tailscale to pass your phone's requests to it. The first time, Tailscale opens a page asking you to switch on "Serve"; click Enable there.</small><div><button type="button" class="btn yes" data-phconnect ${s.installed && s.signedIn ? "" : "disabled"}>Connect my phone</button></div>`)}
+        ${step(3, false, "Tailscale on your phone", `<small>Install the Tailscale app (App Store or Google Play) and sign in with the <b>same account</b> as this PC${s.account ? ` (${esc(s.account)})` : ""}. Turn it on.</small>`)}
+        ${step(4, false, "Open Pyrex on your phone", ready ? `<div class="pqr">${s.qr || ""}<div><small>Point your phone's camera at this code, or type <code>${esc(s.url)}</code>. Then add it to your home screen: on iPhone, Share → Add to Home Screen; on Android, ⋮ → Add to Home screen. Allow the microphone when it asks.</small></div></div>` : `<small>Once step 2 is done, a code to scan appears here.</small>`)}
+      </ol>
+      ${row("What the phone may do", `<label class="tog"><input type="checkbox" data-phfull ${s.full ? "checked" : ""}><i></i></label> <span class="dim">${s.full ? "Everything, like the PC" : "Read, talk, and confirm cards (recommended)"}</span>`, "Off: the phone can't open terminals, change settings or keys, install updates or skills, or restart Pyrex. Those stay at the PC, so a lost phone can't take over this computer.")}
+      <p><button type="button" class="btn" data-phcheck>Check again</button> ${s.serving || s.accepted ? `<button type="button" class="btn" data-phstop>Turn phone access off</button>` : ""}</p>
+      <p class="dim">Needs this PC on and awake. Your phone and someone else's Pyrex never connect: each Pyrex only answers devices on its own person's Tailscale.</p>`; };
   const drawUpdates = (u) => { const box = $("#updbox"); if (!box) return; if (!u) { box.textContent = "The bridge didn't answer."; return; }
     if (!u.source) { box.innerHTML = '<p>This copy of Pyrex wasn\'t set up for updates. Ask whoever shared it for the newest version.</p>'; return; }
     box.className = ""; box.innerHTML = row("This version", `${esc(u.current.version || "first install")}${u.current.published ? ` <span class="dim">· ${esc(fmtDate(u.current.published))}</span>` : ""}`, "") +
@@ -818,7 +952,7 @@ async function openSettings(tab = "pyrex") {
       row("What's new", `<textarea id="shnotes" rows="6" style="width:100%;min-width:26rem" placeholder="One line per change. Leave empty to use your recent changes.">${esc((s.draft || []).join("\n"))}</textarea>`, "This is what the update shows before they press Update. Pick what fits them: delete lines they don't need to hear about.") +
       row("Send it", `<button type="button" class="btn yes" data-shpublish>Publish update</button> <button type="button" class="btn" data-shbuild>Only build the zip</button>`,
         "Publish builds the starter from your Pyrex as it is now, checks it for anything personal (it stops if it finds any), and pushes it to the update repo. A new person still starts from the zip: send it once, then updates arrive by themselves.") +
-      `<pre id="shout" class="skillpre" hidden></pre>`; };
+      `<pre id="shout" class="skillpre" hidden></pre>`; addSaves(); };
   const reopen = async (t, note) => { const n = await jget("/api/settings").catch(() => null); if (n && n.engine) Object.assign(st, n); render(t); after(t); if (note) msg(note); };
   const after = async (t) => {
     if (t === "build") {
@@ -827,16 +961,20 @@ async function openSettings(tab = "pyrex") {
         el.innerHTML = L.length ? `<ul class="keylist">${L.map(x => `<li><span><b>${esc(x.name)}</b><small>${esc((r.templates[x.template] || {}).label || "")}</small></span><button type="button" class="mini" data-vopen="${esc(x.key)}">Open</button><button type="button" class="mini" data-vremove="${esc(x.key)}">Remove</button></li>`).join("")}</ul>` : "None yet."; }).catch(() => {});
     }
     if (t === "keys") { const k = $("#knew"); if (k) k.onchange = () => { $("#kname").hidden = k.value !== "custom"; }; }
+    if (t === "phone") drawPhone(await jget("/api/phone").catch(() => null));
     if (t === "updates") drawUpdates(await jget("/api/update").catch(() => null));
     if (t === "share") drawShare(await jget("/api/starter").catch(() => null));
   };
-  $("#mbody").onchange = async (e) => {
+  const changeHandler = async (e) => {
     const el = e.target;
+    if (el.matches && el.matches(TEXTSEL) && !e.viaSave) return;   // text fields save with their Save button
+    if (el.id === "shrepo") { const r = await jpost("/api/starter/repo", { repo: el.value.trim() }).catch(() => ({ ok: false, error: "The bridge didn't answer." })); return r.ok ? msg("Saved.") : msg(r.error, true); }
     if (el.dataset.vpref || el.dataset.vtext || el.dataset.cvoice !== undefined) {
       const body = el.dataset.vpref ? { [el.dataset.vpref]: el.value } : el.dataset.vtext ? { [el.dataset.vtext]: el.value.trim() } : { customVoice: el.dataset.cvoice, ...(el.dataset.cvoice && /\.onnx$/i.test(el.dataset.cvoice) ? { engine: "piper" } : el.dataset.cvoice ? { engine: "kokoro" } : {}) };
       const r = await jpost("/api/voice/prefs", body).catch(() => ({ ok: false, error: "The bridge didn't answer." }));
       if (!r.ok) return msg(r.error, true); load(true); return reopen("voice", "Saved.");
     }
+    if (el.dataset.phfull !== undefined) { const r = await jpost("/api/phone/full", { on: el.checked }); if (!r.ok) { el.checked = !el.checked; return msg(r.error, true); } drawPhone(await jget("/api/phone").catch(() => null)); return msg("Saved."); }
     if (el.dataset.vupload !== undefined) {
       for (const f of el.files) {
         if (f.size > 150e6) { msg(`${f.name} is too big.`, true); continue; }
@@ -865,6 +1003,11 @@ async function openSettings(tab = "pyrex") {
       msg(r.restart ? "Saved. It takes effect the next time you start Pyrex." : "Saved."); load(true);
     }
   };
+  $("#mbody").onchange = changeHandler;
+  $("#mbody").addEventListener("input", (e) => { const el = e.target; if (!el.matches || !el.matches(TEXTSEL)) return; const btn = el.nextElementSibling; const dirty = el.value !== el.dataset.saved;
+    if (btn && btn.classList.contains("fsave")) btn.disabled = !dirty; fieldState(el, dirty ? "Not saved yet" : "", dirty ? "warn" : ""); });
+  $("#mbody").addEventListener("keydown", (e) => { const el = e.target; if (e.key === "Enter" && el.matches && el.matches(TEXTSEL)) { e.preventDefault(); if (el.value !== el.dataset.saved) saveField(el); } });
+  $("#mbody").addEventListener("click", (e) => { const b = e.target.closest(".fsave"); if (b) { e.stopPropagation(); saveField(b.previousElementSibling); } }, true);
   $("#mbody").oninput = (e) => { const el = e.target; if (el.dataset.lookrange) { localStorageSet("pyrex.look." + el.dataset.lookrange, el.value); const out = $("#" + el.dataset.lookrange + "v"); if (out) out.textContent = el.value + "%"; applyLook(); } };
 }
 window.pyrexSettings = openSettings;
@@ -921,9 +1064,10 @@ $("#mode").addEventListener("click", async () => {
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 $("#voicehint").textContent = "Ctrl+Alt+J (anywhere) or Ctrl+Space to talk · pause to send · Esc cancels";
-// for the Workstation (ws.js)
+// for the Watchfire (ws.js)
 window.pyrexHUD = { jobs: () => [...jobs.values()], startSession, drawer: (v) => drawer(v), fit: () => { const u = tabsUI.get(activeTab); if (u) fitTab(u); }, focusOf: () => focus, bizName: (k) => bizName(k), state: () => S, setFocus: (k) => setFocus(k, true), focus: () => focus,
   newTerminal: (repo) => { setFocus(repo, true); newTerminal(); },
+  selectTab: (id) => { if (tabsUI.has(id)) selectTab(id); }, tabs: () => [...tabsUI.values()].map(u => ({ id: u.id, ended: u.ended })),
   note: (text) => addMsg(text, "pyrex"),
   ask: (text, via) => ask(text, via), listen: () => startListening(),
   modal: (t, h) => modal(t, h), addMsg: (t, w) => addMsg(t, w), reload: () => load(true), talk: () => talk.slice(), md: (t) => md(t), esc: (t) => esc(t), speak: (t) => speak(t), isSpeaking: () => speakOn,

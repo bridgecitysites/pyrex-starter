@@ -1,0 +1,42 @@
+{
+  "product": "Kettlebird",
+  "angles": [
+    {
+      "id": "leak",
+      "name": "No more sticky fridge",
+      "why": "Leaks are the top complaint about pitcher brewers in the reviews.",
+      "evidence": [
+        {
+          "quote": "The pitcher leaks if you tip it even a little and my fridge shelf is always sticky.",
+          "source": "example review, 2 stars"
+        },
+        {
+          "quote": "Too big for the fridge door, had to lay it flat and it leaked again.",
+          "source": "example review, 2 stars"
+        }
+      ]
+    },
+    {
+      "id": "money",
+      "name": "Coffee shop cold brew for less",
+      "why": "Happy buyers talk about the money they save every day.",
+      "evidence": [
+        {
+          "quote": "Saves me six dollars every morning.",
+          "source": "example review, 5 stars"
+        }
+      ]
+    },
+    {
+      "id": "clean",
+      "name": "Ten-second cleanup",
+      "why": "Cleaning the filter is why people quit other brewers.",
+      "evidence": [
+        {
+          "quote": "Filter is a pain to clean, grounds get stuck in the mesh and I gave up after a week.",
+          "source": "example review, 1 star"
+        }
+      ]
+    }
+  ]
+}

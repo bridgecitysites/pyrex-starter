@@ -1,0 +1,122 @@
+/* THE LANTERN (lantern.js): the skill finder. Same glass, type and frameless rules as the other pages; its accent is
+   lantern gold (--amber), the way Amaterasu's is violet. The hologram sits behind it, tinted gold and dimmed. */
+body[data-page="lantern"] .grid, body[data-page="lantern"] .ws, body[data-page="lantern"] .forge { display: none; }
+body[data-page="lantern"] #wsbg { z-index: 0; }
+body[data-page="lantern"] #wsbg .orb { opacity: .16; }
+body[data-page="lantern"] #corefx { filter: sepia(1) saturate(2.2) hue-rotate(-12deg) brightness(1.05); }
+body[data-page="lantern"] #corerings { filter: sepia(.8) saturate(1.6) hue-rotate(-15deg) brightness(.85); }
+body[data-page="lantern"] .top, body[data-page="lantern"] .statusline, body[data-page="lantern"] .dock { position: relative; z-index: 3; }
+
+.lantern { position: relative; z-index: 2; display: grid; grid-template-rows: auto auto auto auto minmax(0, 1fr); gap: .55rem; padding: .3rem 1.4rem .6rem; min-height: 0; overflow: hidden; }
+.lantern[hidden] { display: none; }
+
+/* head: the pixel lantern, the name, the shelf in five numbers */
+.lhead { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.licon { width: 3rem; height: 3rem; image-rendering: pixelated; filter: drop-shadow(0 0 10px rgba(240,160,40,.55)); }
+.ltitle h2 { margin: 0; text-transform: uppercase; letter-spacing: .16em; font-size: 1.5rem; color: var(--bone); }
+.ltitle h2 span { color: var(--amber); letter-spacing: .08em; text-transform: none; font-size: 1.05rem; margin-left: .4rem; }
+.ltitle p { margin: .2rem 0 0; color: var(--muted); max-width: 70ch; font-size: .9rem; }
+.lkpis { margin-left: auto; display: flex; gap: .2rem 1.1rem; flex-wrap: wrap; }
+.lkpi { display: grid; gap: 0; padding: .15rem .2rem .15rem .7rem; text-align: left; border: 0; color: var(--text); cursor: pointer; font: inherit;
+  background: linear-gradient(var(--line-hi), var(--line-hi)) no-repeat 0 .25rem / 2px 1.5rem; }
+.lkpi b { font: 600 1.45rem/1.1 var(--font); color: var(--bone); font-variant-numeric: tabular-nums; }
+.lkpi span { font-size: .74rem; color: var(--muted); letter-spacing: .04em; }
+.lkpi:hover b { color: #fff; }
+.lkpi.hot { background-image: linear-gradient(var(--amber), var(--amber)); cursor: default; } .lkpi.hot b { color: var(--amber); }
+.lkpi.hot.zero { background-image: linear-gradient(var(--line-hi), var(--line-hi)); } .lkpi.hot.zero b { color: var(--bone); }
+
+/* the search bar */
+.lbar { display: flex; gap: .6rem; align-items: center; }
+.lbar .search { flex: 1; height: 3.1rem; font-size: 1.15rem; padding: 0 1rem; color: var(--text); }
+.lbar .search:focus { outline: none; border-bottom-color: var(--amber) !important; box-shadow: 0 1px 0 var(--amber) !important; }
+.lhint { margin: 0; font-size: .82rem; color: var(--muted); }
+.lbody { min-height: 0; overflow: auto; padding: .2rem .4rem .8rem 0; }
+
+/* columns */
+.lseek, .lrounds { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.8rem; align-items: start; }
+.lcol { min-width: 0; }
+.llabel { margin: .2rem 0 .6rem; display: flex; gap: .5rem; align-items: center; font: 500 .74rem var(--mono); letter-spacing: .16em; text-transform: uppercase; color: rgba(160,200,235,.85); }
+.llabel::before { content: ""; width: 2px; height: .9rem; background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+.llabel .dim { text-transform: none; letter-spacing: .02em; }
+
+/* filters */
+.lfilters { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: .4rem; }
+.lchip { border: 0; background: none; color: var(--muted); padding: .25rem .5rem; cursor: pointer; font: 500 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; border-bottom: 2px solid transparent; }
+.lchip i { font-style: normal; color: var(--dim); margin-left: .15rem; }
+.lchip.on { color: var(--bone); border-bottom-color: var(--amber); } .lchip:hover { color: var(--text); }
+.lfilters2 { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: .5rem; font-size: .82rem; }
+.lfilters2 select, .lnew select, .lnew input, .lchange input[type=time] { background: rgba(4,6,9,.25); color: var(--text); border: 0; border-bottom: 1px solid rgba(126,166,201,.35); padding: .3rem .4rem; font: inherit; }
+.lcount { margin: 0 0 .4rem; font-size: .78rem; }
+
+/* cards: no box, a lit line at the left */
+.lcards { display: grid; gap: .5rem; }
+.lcard { padding: .5rem .2rem .55rem .8rem; border-left: 1px solid rgba(126,166,201,.22); }
+.lcard:hover { border-left-color: var(--amber); background: linear-gradient(90deg, rgba(224,165,38,.06), transparent 70%); }
+.lcard header { display: flex; gap: .6rem; align-items: baseline; justify-content: space-between; }
+.lname { color: var(--bone); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+a.lname:hover { text-decoration: underline; text-underline-offset: 3px; color: #fff; }
+.lcard p { margin: .25rem 0; font-size: .88rem; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
+.lcard .lwake, .lcard .lfit { color: var(--muted); font-size: .82rem; } .lwake b, .lfit b { color: var(--amber); font-weight: 600; }
+.lcard footer { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .8rem; font-size: .74rem; color: var(--muted); margin-top: .2rem; }
+.lb { flex: none; font: 500 .62rem var(--mono); letter-spacing: .12em; text-transform: uppercase; font-style: normal; white-space: nowrap; padding: .05rem .35rem; border: 1px solid currentColor; }
+.lb.ok { color: var(--ok); } .lb.steel { color: var(--steel); } .lb.amber { color: var(--amber); } .lb.dim { color: var(--dim); } .lb.red { color: var(--ember-t); }
+
+/* out there */
+.lsrc { margin: 0 0 1.1rem; }
+.lsrc h4 { margin: 0 0 .45rem; display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; font: 600 .95rem var(--font); }
+.lsrc h4 a, .lsources a, .lwait a { color: var(--bone); }
+.lsources ul { margin: .3rem 0 .8rem; padding-left: 1.1rem; font-size: .86rem; } .lsources li { margin: .3rem 0; }
+.lwait { margin: 0 0 1rem; padding: .6rem .8rem; border-left: 2px solid var(--amber); background: linear-gradient(90deg, rgba(224,165,38,.1), transparent 75%); font-size: .86rem; }
+.lwait ul { margin: .4rem 0 .6rem; padding: 0; list-style: none; }
+.lwait li { display: flex; gap: .6rem; align-items: baseline; margin: .2rem 0; } .lwait li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.lscan.clean { color: var(--ok); } .lscan.caution { color: var(--amber); } .lscan.hold { color: var(--ember-t); }
+
+/* deep hunts */
+.lhunt { margin-bottom: .3rem; }
+.lhuntrow { width: 100%; text-align: left; display: flex; flex-wrap: wrap; gap: .3rem .7rem; align-items: baseline; padding: .45rem .3rem .45rem .7rem; background: none; border: 0;
+  border-left: 2px solid rgba(126,166,201,.25); color: var(--text); cursor: pointer; font: inherit; font-size: .9rem; }
+.lhuntrow:hover, .lhunt.open .lhuntrow { border-left-color: var(--amber); background: linear-gradient(90deg, rgba(224,165,38,.08), transparent 75%); }
+.lhunt .lcards { margin: .5rem 0 .3rem .9rem; } .lsum { margin: .4rem 0 0 .9rem; font-size: .86rem; color: var(--muted); }
+.lpulse { animation: lpulse 1.4s ease-in-out infinite; color: var(--amber); }
+@keyframes lpulse { 50% { opacity: .45; } }
+
+/* rounds */
+.lround { padding: .55rem .2rem .6rem .8rem; border-left: 1px solid rgba(126,166,201,.22); margin-bottom: .5rem; }
+.lround.off { opacity: .55; }
+.lround header { display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap; } .lround header b { color: var(--bone); }
+.lwhen { margin-left: auto; font: 500 .78rem var(--mono); color: var(--amber); letter-spacing: .04em; }
+.lround p { margin: .25rem 0; font-size: .86rem; color: var(--text); }
+.lround footer { display: flex; flex-wrap: wrap; gap: .25rem .9rem; align-items: center; font-size: .76rem; color: var(--muted); }
+.lchange, .lnew { display: flex; flex-wrap: wrap; gap: .5rem .9rem; align-items: center; margin-top: .6rem; font-size: .84rem; }
+.lchange[hidden] { display: none; }
+.lnew { margin-top: 1.2rem; padding-top: .8rem; border-top: 1px solid rgba(126,166,201,.14); }
+.lnew h4 { width: 100%; margin: 0; font: 600 .95rem var(--font); color: var(--bone); }
+.lnew label, .lchange label { display: flex; gap: .4rem; align-items: center; color: var(--muted); } .lnew label[hidden] { display: none; }
+.lnew p { width: 100%; margin: 0; font-size: .8rem; }
+.ldays { display: flex; gap: .2rem; align-items: center; }
+.lday { width: 1.7rem; height: 1.7rem; border: 1px solid rgba(126,166,201,.3); background: none; color: var(--muted); cursor: pointer; font: 600 .74rem var(--mono); }
+.lday[aria-pressed="true"] { color: var(--ink); background: var(--amber); border-color: var(--amber); }
+.ldays .dim { margin-left: .4rem; font-size: .74rem; }
+.lask { width: 100%; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; } .lask[hidden] { display: none; }
+.lask textarea, .lmk textarea { width: 100%; resize: vertical; font: inherit; color: var(--text); background: rgba(4,6,9,.3); border: 0; border-bottom: 1px solid rgba(126,166,201,.35); padding: .5rem .6rem; line-height: 1.45; }
+.lask textarea:focus, .lmk textarea:focus { outline: none; border-bottom-color: var(--amber); }
+
+/* make */
+.lmake { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.8rem; align-items: start; }
+.lmk { display: flex; flex-direction: column; gap: .6rem; padding-left: .9rem; border-left: 1px solid rgba(126,166,201,.22); }
+.lmk h3 { margin: 0; font: 600 1.05rem var(--font); color: var(--bone); letter-spacing: .06em; text-transform: uppercase; }
+.lmk p { margin: 0; font-size: .85rem; } .lmk .btn { align-self: flex-start; }
+.lideas { display: flex; flex-wrap: wrap; gap: .35rem; } .lideas .chipbtn { text-align: left; text-transform: none; letter-spacing: .02em; font-size: .76rem; }
+.ldraft { border-left: 2px solid var(--amber); padding-left: .7rem; font-size: .86rem; }
+.ldraft pre { white-space: pre-wrap; max-height: 16rem; overflow: auto; font: .78rem/1.45 var(--mono); color: var(--muted); }
+.lantern .lmsg { font-size: .82rem; } .lantern .ok { color: var(--ok); } .lantern .fix { color: var(--ember-t); }
+.lstale { margin: 2rem auto; max-width: 40rem; }
+
+@media (max-width: 1100px) { .lseek, .lrounds, .lmake { grid-template-columns: 1fr; } .lkpis { margin-left: 0; } }
+@media (prefers-reduced-motion: reduce) { .lpulse { animation: none; } }
+
+/* Four page signs share the top bar since the Lantern joined (Dec 8): narrower signs below 2600px wide; below 1700px the
+   clock steps aside (the session clock still shows at the bottom right). The phone layout (760px) keeps its own sizes. */
+@media (min-width: 761px) and (max-width: 2600px) { .topright { gap: .35rem; } .topright button.holo { width: 8.4rem; height: 3.4rem; } }
+@media (min-width: 761px) and (max-width: 1700px) { .topright button.holo { width: 7.2rem; height: 3rem; } .top .clock { display: none; } }
+@media (min-width: 761px) and (max-width: 1300px) { .topright button.holo { width: 6.2rem; height: 2.7rem; } }

@@ -1,0 +1,10 @@
+{
+  "name": "unslop-ui",
+  "version": "1.0.0",
+  "description": "Finds and removes the 'AI look' in a site (default shadcn, purple gradients, Inter, three-card hero, emoji icons), with a read-only standard-library scanner. Vendored at 947953f.",
+  "homepage": "https://github.com/iamneilroberts/claude-skills/tree/947953f2a0664ac95996a4c7b35794a7cc8fc93a/skills/unslop-ui",
+  "author": {
+    "name": "Neil Roberts (upstream: Carter Johnson)",
+    "url": "https://github.com/iamneilroberts"
+  }
+}

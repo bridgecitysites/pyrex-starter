@@ -45,8 +45,10 @@ function run(tool, args, opts, input) {
 // Claude Code sometimes "answers" with an account problem instead of an answer, and still exits cleanly: a payment
 // that's past due, a used-up plan limit, a signed-out session, an overloaded service. That's not an answer: it's
 // treated as Claude being unreachable, so the backup brains (Groq, Gemini and the rest) answer instead (owner, Dec 4).
-const TROUBLE = /payment (is )?past due|pay or renew|renew at|can'?t use your .{0,20}(plan|subscription)|usage limit|limit reached|limit will reset|credit balance|insufficient (credit|balance)|invalid api key|please run \/login|not logged in|log ?in (again|to continue)|authentication (failed|error)|unauthori[sz]ed|oauth token|overloaded|rate.?limit|quota exceeded|api error: ?[45]\d\d/i;
+const TROUBLE = /payment (is )?past due|hit your [\w -]{0,20}limit|limit [·-] ?resets|pay or renew|renew at|can'?t use your .{0,20}(plan|subscription)|usage limit|limit reached|limit will reset|credit balance|insufficient (credit|balance)|invalid api key|please run \/login|not logged in|log ?in (again|to continue)|authentication (failed|error)|unauthori[sz]ed|oauth token|overloaded|rate.?limit|quota exceeded|api error: ?[45]\d\d/i;
 export const claudeHealth = { at: 0, trouble: null };   // the last thing Claude Code said about the account (Settings → Claude account shows it)
+// the same test with no side effect: is this text Claude Code refusing (billing, limits, sign-in) rather than an answer?
+export const isClaudeTrouble = (text) => { const t = String(text || ""); return t.length < 700 && TROUBLE.test(t); };
 export const claudeTrouble = (text) => { const t = String(text || ""); const r = t.length < 700 && TROUBLE.test(t) ? t.slice(0, 300) : null; claudeHealth.at = Date.now(); claudeHealth.trouble = r; return r; };
 
 // Tier 2: one short answer, no tools at all.
@@ -155,8 +157,9 @@ export function runHeadless(cfg, job, { cwd, prompt, onEvent, onDone }) {
   child.on("error", e => { err = String(e.message || e); });
   child.on("close", code => {
     clearTimeout(timer);
-    const ok = code === 0 && !failed;
-    onDone({ ok, code, result, cost, tools, err: ok ? "" : (err || "Exited with code " + code + "."), ms: Date.now() - started });
+    const trouble = claudeTrouble(result) || claudeTrouble(err);   // signed out, out of usage, payment past due: not an output
+    const ok = code === 0 && !failed && !trouble;
+    onDone({ ok, code, result: trouble ? "" : result, trouble, cost, tools, err: ok ? "" : (trouble || err || "Exited with code " + code + "."), ms: Date.now() - started });
   });
   return () => { try { child.kill(); } catch {} };
 }

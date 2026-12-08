@@ -1,6 +1,6 @@
 // Role templates for the starter edition: what Pyrex tracks for a kind of work. A template sets the words
 // (a realtor has deals, an analyst has requests), the board each project gets (stages, fields, the numbers
-// worth watching), an optional money ledger, the Workstation tabs, the milestones a project moves through,
+// worth watching), an optional money ledger, the Watchfire tabs, the milestones a project moves through,
 // and what the intel brief watches. Pyrex picks one from what the person tells it; they can change it any time.
 // Everything here is declarative (plain data), so the page can use it as it is.
 //
@@ -283,7 +283,7 @@ export function cleanTemplate(t) {
 }
 export const TEMPLATE_RULES = `A role template: label, who (one line), noun and nouns (what one project is called), place, board {title, noun, like, stages (4 to 8, in order, the last one or two are finished states), fields [[key,label,"text"|"num"|"date"]] (up to 5 besides name, next step and next date; never personal contact details), kpis [{label, count:[stages]} | {label, sum:"<num field>", stages, money:true|false} | {label, overdue:true}]}, money {in:[...], out:[...]} or null, milestones (4 to 7), intel (what news to watch).`;
 
-// the Workstation tabs a project gets from its template
+// the Watchfire tabs a project gets from its template
 export function tabsFor(t, custom = {}) {
   const T = custom[t] || TEMPLATES[t] || TEMPLATES.general;
   return [["overview", "Overview"], ["board", T.board.title], ...(T.money ? [["money", "Money"]] : []), ["activity", "Activity"], ["docs", "Notes and docs"], ["skills", "Skills"], ["agents", "Agents"]];

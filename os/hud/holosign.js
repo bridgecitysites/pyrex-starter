@@ -1,9 +1,10 @@
 // Hologram signs for the page buttons (owner, Dec 4): each button is drawn in Pyrex's own particles, like a
 // projected sign: a shape made of points of light, a word across its middle, a slow scan line and a faint flicker.
 //   The Forge: the anvil with Pyrex's flame burning on top, "THE FORGE" across it (ember red and amber)
-//   Workstation: a turning globe, "WORKSTATION" (ice blue)
+//   Watchfire: a turning globe, "WATCHFIRE" (ice blue)
 //   Amaterasu: the black flame, "AMATERASU" (black points with a violet edge)
-//   Main page: when a button leads back home it shows Pyrex's own orb, "MAIN PAGE" (Pyrex red)
+//   The Lantern: a hanging lantern with Pyrex's flame behind its glass, "THE LANTERN" (lantern gold); the skill finder
+//   The Hearth (the main page): when a button leads back home it shows Pyrex's own orb, "THE HEARTH" (Pyrex red)
 // The button keeps its text for screen readers; the canvas is decoration. Reduced motion: drawn once, still.
 (function () {
   const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -30,6 +31,17 @@
       poly(g, PYFLAME, x, y, fw, fh);
       poly(g, PYFLAME, x - fw * .32, y + fh * .3, fw * .55, fh * .7); poly(g, PYFLAME, x + fw * .78, y + fh * .4, fw * .48, fh * .6);
     },
+    lantern(g, W, H) {   // a hanging lantern: ring, cap, glass with bars, Pyrex's flame inside, base (pixel blocks, like its icon)
+      const u = H / 16, cx = W / 2, x0 = cx - 5 * u;
+      const box = (x, y, w, h) => g.fillRect(x, y, w, h);
+      g.lineWidth = Math.max(1.4, u * .9);
+      g.beginPath(); g.arc(cx, u * 1.9, u * 1.5, Math.PI, 0); g.stroke();                  // the ring
+      box(cx - 4 * u, u * 2.6, 8 * u, u); box(cx - 5 * u, u * 3.6, 10 * u, u * 1.1);        // the cap
+      box(x0, u * 4.7, u, u * 7.2); box(x0 + 9 * u, u * 4.7, u, u * 7.2);                    // the glass's sides
+      box(x0 + 3 * u, u * 4.7, u * .5, u * 7.2); box(x0 + 6.5 * u, u * 4.7, u * .5, u * 7.2); // two bars
+      const fh = u * 5.6, fw = fh * .55; poly(g, PYFLAME, cx - fw / 2, u * 5.6, fw, fh);       // the flame
+      box(cx - 5 * u, u * 11.9, 10 * u, u * 1.1); box(cx - 4 * u, u * 13, 8 * u, u * .9);      // the base
+    },
     main(g, W, H) {    // Pyrex's orb: shell, tilted ring, the flame at its heart
       const r = H * .44, cx = W / 2, cy = H / 2; g.lineWidth = Math.max(1.4, H * .05);
       g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
@@ -41,6 +53,7 @@
     forge: { edge: "255,150,90", fill: "255,70,60", word: "255,235,215", glow: "255,50,40", hot: "255,200,90" },
     ws: { edge: "150,210,255", fill: "90,150,210", word: "225,242,255", glow: "80,150,230" },
     brain: { edge: "185,120,255", fill: "45,20,70", word: "232,215,255", glow: "120,50,220", dark: true },
+    lantern: { edge: "255,205,120", fill: "224,150,40", word: "255,240,212", glow: "240,160,40", hot: "255,236,170" },
     main: { edge: "255,110,130", fill: "200,20,50", word: "255,228,232", glow: "220,30,60", hot: "255,190,90" },
   };
   const signs = [];
@@ -49,7 +62,7 @@
     const W = Math.max(40, Math.round(r.width * dpr)), H = Math.max(20, Math.round(r.height * dpr));
     s.cv.width = W; s.cv.height = H; s.W = W; s.H = H;
     const m = document.createElement("canvas"); m.width = W; m.height = H; const g = m.getContext("2d", { willReadFrequently: true });
-    const kind = s.btn.getAttribute("aria-pressed") === "true" ? "main" : s.kind, word = s.btn.getAttribute("aria-pressed") === "true" ? "MAIN PAGE" : s.word;
+    const kind = s.btn.getAttribute("aria-pressed") === "true" ? "main" : s.kind, word = s.btn.getAttribute("aria-pressed") === "true" ? "THE HEARTH" : s.word;
     s.look = LOOK[kind];
     g.fillStyle = g.strokeStyle = "#fff"; SHAPES[kind](g, W, H * .98);
     // clear a band for the word, so it reads cleanly across the middle
@@ -63,7 +76,7 @@
       if (a(shape, jx, jy) > 110) {
         const edge = (a(shape, jx - step, jy) < 60 || a(shape, jx + step, jy) < 60 || a(shape, jx, jy - step) < 60 || a(shape, jx, jy + step) < 60) ? 1 : 0;
         const under = Math.abs(jy - ty) < fs * .62 && Math.abs(jx - W / 2) < tw / 2;   // behind the word: fainter, so it reads
-        pts.push({ x: jx, y: jy, w: 0, edge, under, ph: Math.random() * 6.28, hot: kind === "forge" ? jy < H * .4 : kind === "main" ? jy < H * .5 && Math.abs(jx - W / 2) < W * .08 : false });
+        pts.push({ x: jx, y: jy, w: 0, edge, under, ph: Math.random() * 6.28, hot: kind === "forge" ? jy < H * .4 : kind === "main" ? jy < H * .5 && Math.abs(jx - W / 2) < W * .08 : kind === "lantern" ? jy > H * .34 && jy < H * .72 && Math.abs(jx - W / 2) < H * .17 : false });
       }
     }
     s.pts = pts; s.dpr = dpr; s.kindNow = kind;
@@ -112,8 +125,9 @@
   }
   function init() {
     add(document.getElementById("forgebtn"), "forge", "THE FORGE");
-    add(document.getElementById("wsbtn"), "ws", "WORKSTATION");
+    add(document.getElementById("wsbtn"), "ws", "WATCHFIRE");
     add(document.getElementById("brainbtn"), "brain", "AMATERASU");
+    add(document.getElementById("lanternbtn"), "lantern", "THE LANTERN");
     document.fonts && document.fonts.ready.then(() => signs.forEach(s => { build(s); draw(s, performance.now()); }));
     requestAnimationFrame(loop);
   }

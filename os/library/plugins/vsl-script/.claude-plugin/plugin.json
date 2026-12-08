@@ -1,0 +1,10 @@
+{
+  "name": "vsl-script",
+  "version": "1.0.0",
+  "description": "Writes a video sales letter script from a sourced inventory of facts and builds it as an animated HTML deck, checked in a headless browser. Copied at 75d8a68.",
+  "homepage": "https://github.com/tarsluna/autonomous-vsl-script/tree/75d8a685eafdb63e92176b1790c9be7a4bb7d15a",
+  "author": {
+    "name": "tarsluna",
+    "url": "https://github.com/tarsluna"
+  }
+}

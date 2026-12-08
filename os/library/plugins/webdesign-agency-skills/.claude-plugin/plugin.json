@@ -1,0 +1,10 @@
+{
+  "name": "webdesign-agency-skills",
+  "version": "1.0.0",
+  "description": "Five commands built on impeccable: /prospect-audit (a client-ready brief from any URL), /improve, /lighthouse-100, /performance-audit and /responsive-check. Markdown only, vendored at cf5f1fe.",
+  "homepage": "https://github.com/peterhadorn/webdesign-agency-skills/tree/cf5f1fe70c7caf554b7211013ede425062fd0bb9",
+  "author": {
+    "name": "Peter Hadorn",
+    "url": "https://github.com/peterhadorn"
+  }
+}

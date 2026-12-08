@@ -1,0 +1,10 @@
+{
+  "name": "salon-website",
+  "version": "1.0.0",
+  "description": "Intake questions, what converts and industry rules for hair, barber, beauty, nail, spa and aesthetics websites. Vendored at 8d79a30 (the salon-website skill only). In Web Forge, use it for the brief and the rules; skip its website-launch handoff.",
+  "homepage": "https://github.com/odehofficial/claude-website-skills/tree/8d79a30689e79497244f7fe30ad8475552f41a2c",
+  "author": {
+    "name": "Mohammad Odeh",
+    "url": "https://github.com/odehofficial"
+  }
+}

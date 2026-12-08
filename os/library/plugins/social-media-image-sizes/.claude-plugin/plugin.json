@@ -1,0 +1,7 @@
+{
+  "name": "social-media-image-sizes",
+  "version": "1.0.0",
+  "description": "CropDen's social-media-image-sizes skill: exact sizes, safe zones and upload limits for 14 platforms (including Shopify, Etsy, TikTok, Instagram, Pinterest), and a script that crops an image to fit with a preview of covered areas. Skill copied unedited.",
+  "homepage": "https://github.com/geektao1024/social-media-image-sizes",
+  "license": "MIT"
+}

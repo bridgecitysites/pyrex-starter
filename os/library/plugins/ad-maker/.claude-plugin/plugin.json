@@ -1,0 +1,10 @@
+{
+  "name": "ad-maker",
+  "version": "1.0.0",
+  "description": "Ad creative writing from 30 hook frameworks and an angle x awareness matrix: hooks, short-form scripts, UGC briefs, storyboards, angle matrices, hook audits and image-ad prompts for TikTok, Reels, Shorts and Meta. Works without any key.",
+  "author": {
+    "name": "Piyush Patel"
+  },
+  "homepage": "https://github.com/whatsuppiyush/ad-maker-claude-skill",
+  "license": "MIT"
+}

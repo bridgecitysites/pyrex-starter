@@ -12,20 +12,35 @@ const setState = (s) => { document.body.dataset.state = s; $("#mstate").textCont
 
 let S = null, talk = [], convo = false, busy = false, aborted = false;
 
-// ---------- opening: the flame big in the middle, then into its place ----------
+// ---------- opening: Pyrex ignites small in the centre of the screen, then settles into its place ----------
+// (the orb is only ever shown at or below its real size, so the canvas stays as sharp as the screen allows)
+const stage = () => $(".stage");
 function intro() {
+  stage().style.transition = "none";
   const r = $("#orb").getBoundingClientRect(), dy = innerHeight / 2 - (r.top + r.height / 2);
-  $(".stage").style.setProperty("--dy", dy + "px"); $(".stage").style.setProperty("--sc", "1.45");
-  requestAnimationFrame(() => setTimeout(() => { document.body.classList.remove("intro"); $(".stage").style.setProperty("--dy", "0px"); $(".stage").style.setProperty("--sc", "1"); }, 1300));
+  stage().style.setProperty("--dy", dy + "px"); stage().style.setProperty("--sc", ".35");
+  void stage().offsetWidth; stage().style.transition = "";
+  requestAnimationFrame(() => { stage().style.setProperty("--sc", "1"); setTimeout(() => { document.body.classList.remove("intro"); stage().style.setProperty("--dy", "0px"); }, 1200); });
 }
-// during a conversation the flame moves up the screen and grows; the page behind blurs
+// during a conversation Pyrex rises to the top third and the words come in below it; the page behind blurs
 function lift(on) {
   document.body.classList.toggle("taking", on); $("#take").hidden = !on;
-  if (!on) { $(".stage").style.setProperty("--dy", "0px"); $(".stage").style.setProperty("--sc", "1"); return; }
-  $(".stage").style.setProperty("--dy", "0px"); $(".stage").style.setProperty("--sc", "1");
-  const r = $("#orb").getBoundingClientRect(), dy = innerHeight * .3 - (r.top + r.height / 2);
-  $(".stage").style.setProperty("--dy", dy + "px"); $(".stage").style.setProperty("--sc", "1.3");
+  if (on) go(0);
+  if (!on) { stage().style.setProperty("--dy", "0px"); stage().style.setProperty("--sc", "1"); return; }
+  stage().style.setProperty("--dy", "0px"); stage().style.setProperty("--sc", "1");
+  const r = $("#orb").getBoundingClientRect(), dy = innerHeight * .27 - (r.top + r.height / 2);
+  stage().style.setProperty("--dy", dy + "px"); stage().style.setProperty("--sc", ".78");
 }
+// ---------- the two pages: swipe left for the details, right for Pyrex ----------
+const pages = $("#pages"), dots = [...document.querySelectorAll(".dots [data-page]")];
+function go(i) { pages.scrollTo({ left: i * pages.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+pages.addEventListener("scroll", () => {
+  const i = Math.round(pages.scrollLeft / Math.max(1, pages.clientWidth));
+  dots.forEach((d, j) => d.setAttribute("aria-current", String(i === j)));
+  if (i === 1) { $("#swipehint").classList.add("gone"); try { localStorage.setItem("pyrex.m.swiped", "1"); } catch {} }
+}, { passive: true });
+dots.forEach(d => d.addEventListener("click", () => go(+d.dataset.page)));
+try { if (localStorage.getItem("pyrex.m.swiped") === "1") $("#swipehint").classList.add("gone"); } catch {}
 
 // ---------- the page ----------
 async function load() {
@@ -33,6 +48,8 @@ async function load() {
   if (S.error) { $("#mstatus").textContent = "not allowed"; $("#mfoot").textContent = S.error; return; }
   const P = S.profile, starter = S.edition === "starter";
   $("#mbrand").textContent = starter && P && P.name ? `${P.name}'s OS` : "Pyrex OS";
+  window.pyrexBrand = { ring: starter ? `PYREX OS · ${P && P.name ? P.name.toUpperCase() + "'S OS" : "YOUR OS"} · ` : "PYREX OS · BRIDGE CITY · SASKATOON · " };
+  document.body.dataset.mode = S.mode || "guarded";
   $("#mstatus").textContent = `${S.engines && S.engines.claude ? "online" : "Claude Code not found"} · ${S.mode}`;
   const waits = S.openItems || [];
   $("#mwaitn").textContent = waits.length || "";
@@ -169,7 +186,7 @@ function blueprint(bp) {
   c.innerHTML = `<b>Build: ${esc(bp.project.name)}</b><p>${esc(bp.label)} · ${esc(bp.board.stages.join(" › "))}${bp.agentCount ? ` · ${bp.agentCount} AI agents` : ""}${bp.firstSteps.length ? ` · first: ${esc(bp.firstSteps[0])}` : ""}</p>
     <div class="row"><button type="button" class="yes" data-y>Build it</button><button type="button" data-n>Not now</button></div>`; c.hidden = false;
   c.querySelector("[data-n]").onclick = () => { c.innerHTML = "<p>Not built. Nothing changed.</p>"; };
-  c.querySelector("[data-y]").onclick = async () => { const r = await jpost("/api/build/apply", { blueprint: bp }); c.innerHTML = r.ok ? `<p>Built. ${esc(bp.project.name)} is in the Workstation on your PC.</p>` : `<p>${esc(r.error || "That didn't build.")}</p>`; if (r.ok) speak(`${bp.project.name} is built.`); };
+  c.querySelector("[data-y]").onclick = async () => { const r = await jpost("/api/build/apply", { blueprint: bp }); c.innerHTML = r.ok ? `<p>Built. ${esc(bp.project.name)} is in the Watchfire on your PC.</p>` : `<p>${esc(r.error || "That didn't build.")}</p>`; if (r.ok) speak(`${bp.project.name} is built.`); };
 }
 
 // ---------- controls ----------

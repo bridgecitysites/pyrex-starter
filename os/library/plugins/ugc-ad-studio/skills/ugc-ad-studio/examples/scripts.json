@@ -1,0 +1,59 @@
+{
+  "product": {
+    "name": "Kettlebird",
+    "aliases": [
+      "this brewer"
+    ],
+    "one_liner": "Example product: a sealed cold brew maker that fits the fridge door."
+  },
+  "scripts": [
+    {
+      "id": "leak-1",
+      "angle": "leak",
+      "format": "talking head",
+      "setting": "kitchen",
+      "creator": "30s home cook, age matched to a busy-parent claim",
+      "on_screen_hook": "my fridge was always sticky",
+      "caption": "the cold brew fix nobody told me about",
+      "lines": [
+        "My fridge shelf was sticky every single morning.",
+        "Every cold brew pitcher I tried leaked the second it tipped.",
+        "Then I got the Kettlebird.",
+        "It seals shut and fits in the fridge door, so it stays upright.",
+        "I literally shook it to show my husband.",
+        "Not one drop.",
+        "If your pitcher leaks, this is the one I'd get."
+      ]
+    },
+    {
+      "id": "money-1",
+      "angle": "money",
+      "format": "street interview",
+      "setting": "street",
+      "creator": "two friends, one asking questions",
+      "on_screen_hook": "how much do you spend on iced coffee?",
+      "lines": [
+        "How much do you spend on iced coffee a week?",
+        "Honestly? Like thirty dollars.",
+        "I make mine at home now with the Kettlebird.",
+        "Coffee and water in at night, cold brew in the morning.",
+        "It tastes like the cafe one.",
+        "That's thirty dollars back every week."
+      ]
+    },
+    {
+      "id": "clean-1",
+      "angle": "clean",
+      "format": "talking head",
+      "setting": "kitchen",
+      "lines": [
+        "I quit my last cold brew maker because of the filter.",
+        "With the Kettlebird, the filter just pops out.",
+        "Rinse it for ten seconds.",
+        "Watch.",
+        "Done.",
+        "No grounds stuck in the mesh, no scrubbing, that's the whole cleanup."
+      ]
+    }
+  ]
+}

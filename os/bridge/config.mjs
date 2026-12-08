@@ -11,7 +11,7 @@ export const ROOT = path.resolve(OS_DIR, "..");            // this repo (the Des
 const FILE = path.join(OS_DIR, "config.json");
 
 // Which Pyrex this is. The owner's own has no os/edition.json and follows the Bridge City repos below. The shareable
-// starter build (tools/make-starter.mjs) writes {"edition":"starter"}: it starts empty and follows the projects its
+// starter build (tools/make_starter.py) writes {"edition":"starter"}: it starts empty and follows the projects its
 // person links (vault/profile.json, see profile.mjs).
 export const EDITION = (() => { try { return JSON.parse(fs.readFileSync(path.join(OS_DIR, "edition.json"), "utf8")).edition || "owner"; } catch { return "owner"; } })();
 export const isStarter = () => EDITION === "starter";
@@ -41,7 +41,9 @@ const DEFAULTS = {
   voice: { stt: "auto", tts: "auto", engine: "auto", python: "", whisperModel: "base.en", kokoroVoice: "af_heart", geminiVoice: "Charon", geminiModel: "", elevenVoiceId: "", customVoice: "" },
   autoSyncVault: false,                       // push vault outputs to GitHub after each run
   jobTimeoutMin: 25,
-  remoteHosts: [],                            // phone access: the PC's Tailscale name (…ts.net), added by the owner in Settings
+  remoteHosts: [],                            // phone access: the PC's Tailscale name (…ts.net), set by Settings → Phone
+  phoneLogins: [],                            // the Tailscale account(s) whose devices may open Pyrex (set by Settings → Phone)
+  phoneFull: false,                           // the phone may also open terminals, change settings and keys (off: read, talk, confirm cards)
   backupAI: true                              // when Claude can't be reached, Groq then Gemini answer (text only), if their keys are saved
 };
 

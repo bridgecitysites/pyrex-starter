@@ -1,0 +1,9 @@
+{
+  "name": "ugc-ad-studio",
+  "version": "0.1.0",
+  "description": "UGC video ad scripts from real review quotes: angles with evidence, a linter for hook, length and banned claims, and a filming brief. Optional Trial Reel posting through PostOnce stays off.",
+  "author": {
+    "name": "Nigel Yong"
+  },
+  "homepage": "https://github.com/niyonx/ugc-ad-studio"
+}

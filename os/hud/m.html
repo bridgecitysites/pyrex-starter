@@ -15,36 +15,44 @@
 <link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/m.css">
 </head>
-<body data-state="idle" class="intro">
+<body data-state="idle" class="phone intro">
 <div class="edge" aria-hidden="true"></div>
 <header class="mtop"><div><b id="mbrand">Pyrex OS</b><span id="mstatus">connecting…</span></div><time id="mclock"></time></header>
 
-<section class="stage" aria-label="Pyrex">
-  <button type="button" class="orb" id="orb" aria-label="Talk to Pyrex"><canvas id="corefx"></canvas></button>
-  <h1>PYREX</h1>
-  <p class="mstate" id="mstate">Tap me to talk</p>
-</section>
+<!-- two pages side by side: Pyrex first; swipe left for the details -->
+<div class="pages" id="pages">
+  <section class="page p1" aria-label="Pyrex">
+    <div class="stage">
+      <button type="button" class="orb" id="orb" aria-label="Talk to Pyrex"><canvas id="corefx"></canvas><canvas id="corerings" aria-hidden="true"></canvas></button>
+      <h1>PYREX</h1>
+      <p class="mstate" id="mstate">Tap me to talk</p>
+    </div>
+    <div class="chips" role="group" aria-label="Quick asks">
+      <button type="button" data-say="brief">Brief me</button>
+      <button type="button" data-ask="What's waiting on me?">Waiting on me</button>
+      <button type="button" data-ask="What should I do first today?">What first?</button>
+      <button type="button" data-ask="run morning page">Morning page</button>
+    </div>
+  </section>
 
-<main class="mmain" id="mmain">
-  <div class="chips" role="group" aria-label="Quick asks">
-    <button type="button" data-say="brief">Brief me</button>
-    <button type="button" data-ask="What's waiting on me?">Waiting on me</button>
-    <button type="button" data-ask="What should I do first today?">What first?</button>
-    <button type="button" data-ask="run morning page">Morning page</button>
-  </div>
-  <section class="mblock"><h2>Waiting on you <em id="mwaitn"></em></h2><ol id="mwait" class="mlist"></ol></section>
-  <section class="mblock"><h2>Today</h2><ul id="mdir" class="mlist checks"></ul></section>
-  <section class="mblock"><h2 id="mbizh">Businesses</h2><ul id="mbiz" class="mbiz"></ul></section>
-  <section class="mblock"><h2>Lately</h2><ul id="mlog" class="mlist log"></ul></section>
-  <p class="mfoot" id="mfoot"></p>
-</main>
+  <section class="page p2" aria-label="Details">
+    <h2 class="ptitle">Right now</h2>
+    <section class="mblock"><h3>Waiting on you <em id="mwaitn"></em></h3><ol id="mwait" class="mlist"></ol></section>
+    <section class="mblock"><h3>Today</h3><ul id="mdir" class="mlist checks"></ul></section>
+    <section class="mblock"><h3 id="mbizh">Businesses</h3><ul id="mbiz" class="mbiz"></ul></section>
+    <section class="mblock"><h3>Lately</h3><ul id="mlog" class="mlist log"></ul></section>
+    <p class="mfoot" id="mfoot"></p>
+  </section>
+</div>
+
+<nav class="dots" aria-label="Pages"><button type="button" data-page="0" aria-label="Pyrex" aria-current="true"></button><button type="button" data-page="1" aria-label="Details"></button><span class="swipehint" id="swipehint">Swipe for details ›</span></nav>
 
 <form class="mask" id="mask" autocomplete="off">
   <input id="mq" type="text" placeholder="Type to Pyrex…" enterkeyhint="send" aria-label="Type to Pyrex">
   <button type="button" id="mmic" aria-label="Talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
 </form>
 
-<!-- the takeover: while you talk, Pyrex fills the screen (like Siri on an iPhone) -->
+<!-- the takeover: while you talk, Pyrex fills the screen (like Siri on a phone) -->
 <section class="take" id="take" hidden aria-live="polite">
   <div class="tsaid" id="tsaid"></div>
   <div class="tanswer" id="tanswer"></div>
@@ -56,6 +64,7 @@
 </section>
 
 <script src="/core.js" type="module"></script>
+<script src="/core-rings.js" type="module"></script>
 <script src="/m.js" type="module"></script>
 </body>
 </html>

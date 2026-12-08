@@ -14,6 +14,7 @@ The local server every front door talks to. Node.js only (20+), no packages.
 | `terms.mjs` | Terminals inside the window: one tab per Claude Code / Codex session through `os/term/pty_host.py`, output to the HUD on the event stream, keystrokes in through the API; off until Install Pyrex adds pywinpty and xterm.js |
 | `business.mjs` | The Workstation's data: each business read from its own repo (status, scoreboard, safe lead fields only, money files, agent map, enabled skills, git activity) and the map pins; cached 30 s |
 | `library.mjs` | The whole skills library for the Workstation's Skills library page: every section of `CATALOG.md`, the unreviewed index, and which business enables which skill |
+| `lantern.mjs` | The Lantern's reads and the owner's presses: shelf search over every library section (parked skills with their business, stage and when to wake them), quick search of Anthropic's plugin directory, skills.sh, the official MCP Registry and GitHub, deep hunts (starts `skill-hunt`, reads `vault/finder/hunts/`), picks signed with the token (`vault/finder/decisions.jsonl`), rounds (`data/rounds.json` with next runs worked out from each schedule, and `\Pyrex\` Windows scheduled tasks). Installs nothing |
 | `keys.mjs` | API keys (Groq, Gemini, Anthropic, OpenAI, OpenRouter, ElevenLabs, GitHub, and named ones of your own), added and deleted in Settings → API keys, kept in Pyrex's AppData folder only; the page only ever sees "set" and the last four characters |
 | `backup.mjs` | Backup brains: when Claude can't answer (signed out, usage limit, payment past due, overloaded), quick answers, the builder and the Claude tab fall back to Groq, Gemini, Anthropic API, OpenAI or OpenRouter. Text only, labelled; skill runs never fall back |
 | `forge.mjs` | The Forge's reads: each repo's git status, branch and recent commits, one file's diff (only files git lists as changed), and the owner's work orders in `vault/forge/orders.json`. Job-finder never opens here |
@@ -23,11 +24,15 @@ The local server every front door talks to. Node.js only (20+), no packages.
 | `ledger.mjs` | The books: each business's CRM and money in `vault/books/<business>.json`, changed only by the owner's buttons; business names only (emails and phone numbers are refused) |
 | `doctor.mjs` | Checks Node, Claude Code, Git, the bridge, settings, repos, skills, vault, voice, token meter and recent log errors, and names the fix (HUD Doctor button, `pyrex doctor`) |
 | `voice.mjs` | Listening and speaking: Groq Whisper and Gemini voice when the owner's keys are set, else the local Python worker (Whisper and Kokoro), else the browser |
-
 | `builder.mjs` | The builder (both editions): a short interview, then a blueprint (template or a drafted one, an agent team, first steps) shown as a card; Build writes it through the same checked actions as the forms |
 | `blueprints.mjs` | Agent org charts per kind of business, after SkillTree by Altari's maps; Pyrex suggests one after you describe a business |
 | `learn.mjs` | Learning from habits: similar requests on two or more days become a skill offer; created skills are always T1 with no tool grants |
-| `update.mjs` | Updates for a shared Pyrex: checks the update repo named in `os/edition.json` (a shallow git copy in AppData), shows what's new, and on the person's Update copies only files on the release's list, never the vault, config or logs; hand-changed files are backed up to `os/backups/` first |
+| `update.mjs` | Updates for a shared Pyrex: checks the update repo named in `os/edition.json` (a shallow git copy in AppData), shows what's new, and on the person's Update copies only files on the release's list, never the vault, config or logs; hand-changed files are backed up to `os/backups/` first. Releases must be signed with the key the copy was built with, and newer than what's installed |
 | `core.mjs` | The core skills every Pyrex always has (`os/core-skills/`), put back into `.claude/skills` at start if missing or changed |
+| `sign.mjs` | Release signing for starter updates: an Ed25519 key in the owner's AppData; `node os/bridge/sign.mjs pub` prints the public key, `sign <file>` a signature; `verify()` is what starters use |
+| `shelf.mjs` | The skill shelf: every set in the skills library (the owner's clone, or a starter's `os/library/`), off until switched on, scanned first; Add skill from a GitHub, GitLab or Codeberg link (scanned, added on the person's OK, pinned to that commit); state in `vault/skill-shelf.json` |
+| `skillscan.mjs` | The quick check run on any skill before it's switched on: clean, caution or hold, with what it found (download-and-run, encoded payloads, credential paths, permission bypasses, hidden Unicode, prompt-steering phrases, binaries, symlinks; scripts, network, hooks, MCP servers) |
+| `phone.mjs` | Pyrex on the phone through Tailscale Serve: status (signed in, this PC's name and account, serving, Funnel), connect (`tailscale serve --bg`), stop. See `docs/rebuild/phone.md` |
+| `qr.mjs` | The phone link as a QR code (SVG), from the vendored MIT generator in `vendor/qrcode/` |
 
 Run by hand: `node os/bridge/server.mjs` from the Pyrex folder.

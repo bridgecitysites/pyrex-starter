@@ -1,4 +1,4 @@
-// Books: each business's CRM and money, in the Workstation (owner, Dec 4).
+// Books: each business's CRM and money, in the Watchfire (owner, Dec 4).
 // Built from what each kind of business tracks:
 //   marketing agency: clients and pipeline (lead → discovery → proposal → won → active), MRR, win rate, retention
 //   website creation: projects from inquiry to launch and care plan (the HoneyBook / Moxie flow), care-plan MRR
@@ -63,7 +63,7 @@ export const CONF = {
 };
 
 const cache = {};
-// a placeholder the Workstation drops into a page; mount() fills it
+// a placeholder the Watchfire drops into a page; mount() fills it
 export const slot = (biz, kind) => `<div class="wbooks" data-books="${esc(biz)}" data-kind="${kind}"><p class="wmuted">Opening the books…</p></div>`;
 // The starter edition: each project's books follow its role template (bridge/templates.mjs), read fresh each time
 let SC = null;
@@ -106,6 +106,7 @@ function draw(el) {
     const bar = `<div class="bstores" role="group" aria-label="Store"><span>Store</span>${["", ...stores].map(s => `<button type="button" class="mini" data-bstore="${esc(s)}" aria-pressed="${s === cur}">${s ? esc(s) : "All stores"}</button>`).join("")}
       <button type="button" class="mini" data-baddstore title="Add a store's name; its folder in the E-commerce repo (shops/) adds it too">+ Store</button></div><datalist id="bstorelist">${stores.map(s => `<option value="${esc(s)}">`).join("")}</datalist>`;
     const dd = { ...d, crm: only(d.crm), money: only(d.money) };
+    if (kind === "summary" && !d.crm.length && !d.money.length) { el.innerHTML = ""; return; }
     el.innerHTML = bar + (kind === "crm" ? crmHTML(biz, dd.crm, cur || stores[0]) : kind === "money" ? moneyHTML(biz, dd.money, cur || stores[0], cur ? null : { all: d.money, stores }) : summaryHTML(biz, dd));
     return;
   }
@@ -159,8 +160,8 @@ function moneyHTML(biz, M, store, multi) {
         <div class="wkpi"><span>Profit this month</span><b class="${thisIn - thisOut < 0 ? "neg" : ""}">${money(thisIn - thisOut)}</b></div><div class="wkpi"><span>Profit last month</span><b>${money(inM(prev) - outM(prev))}</b></div>
         <div class="wkpi"><span>Recurring in</span><b>${money(recurring)}</b><small>monthly items in the last 31 days</small></div>${extra}</div></div>
     ${multi && multi.stores.length > 1 ? storeTable(multi) : ""}
-    <div class="wcard"><h3>Six months <span class="wmuted"><i class="lg in"></i>in <i class="lg out"></i>out</span></h3>${M.length ? chart : '<p class="empty">Nothing recorded yet.</p>'}</div>
-    <div class="wcard"><h3>This year by category</h3>${Object.keys(cats).length ? `<ul class="wbars">${Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<li><span>${esc(k)}</span><i style="width:${(100 * v / cmax).toFixed(1)}%"></i><b>${money(v)}</b></li>`).join("")}</ul>` : '<p class="empty">Nothing recorded yet.</p>'}</div>
+    ${M.length ? `<div class="wcard"><h3>Six months <span class="wmuted"><i class="lg in"></i>in <i class="lg out"></i>out</span></h3>${chart}</div>` : ""}
+    ${Object.keys(cats).length ? `<div class="wcard"><h3>This year by category</h3><ul class="wbars">${Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<li><span>${esc(k)}</span><i style="width:${(100 * v / cmax).toFixed(1)}%"></i><b>${money(v)}</b></li>`).join("")}</ul></div>` : ""}
     <div class="wcard span2"><h3>Record money</h3>
       <form class="bform" data-bform="${esc(biz)}" data-kind="money" autocomplete="off">
         <label><span>Date</span><input name="date" type="date" value="${today()}"></label>
@@ -189,6 +190,7 @@ function storeTable({ all, stores }) {
 
 // a small card for each business's first page: the headline numbers from its books
 function summaryHTML(biz, d) {
+  if (!d.crm.length && !d.money.length) return "";   // nothing recorded: no card of zeros (owner, Dec 7); the tabs are where to add the first one
   const C = cf(biz); const k = C.crm.kpis(d.crm).slice(0, 3);
   const now = today().slice(0, 7), inM = d.money.filter(x => x.dir === "in" && (x.date || "").startsWith(now)).reduce((s, x) => s + num(x.amount), 0), outM = d.money.filter(x => x.dir !== "in" && (x.date || "").startsWith(now)).reduce((s, x) => s + num(x.amount), 0);
   return `<div class="wcard span2"><h3>Books <span class="wmuted">${esc(C.crm.title)}${C.money ? " and money" : ""}</span></h3><div class="wkpis">${k.map(([l, v]) => `<div class="wkpi"><span>${esc(l)}</span><b>${esc(String(v))}</b></div>`).join("")}${C.money ? `<div class="wkpi"><span>Profit this month</span><b>${money(inM - outM)}</b></div>` : ""}</div>

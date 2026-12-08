@@ -1,0 +1,7 @@
+{
+  "name": "onmodel",
+  "version": "1.0.0",
+  "description": "molly554's onmodel skills: fidelity-check scores whether an AI product or on-model photo still shows the real product; shoot-brief turns a product photo into a generation prompt and a list of risks. Skills only, without the Gemini CLI.",
+  "homepage": "https://github.com/molly554/onmodel",
+  "license": "Apache-2.0"
+}

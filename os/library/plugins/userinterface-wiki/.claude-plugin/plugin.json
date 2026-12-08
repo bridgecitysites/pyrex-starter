@@ -1,0 +1,10 @@
+{
+  "name": "userinterface-wiki",
+  "version": "3.0.0",
+  "description": "Raphael Salaja's userinterface.wiki skill: 152 rules in 12 categories (the 12 animation principles for UI, timing and easing, exit animations, pseudo-elements, audio feedback, morphing icons, laws of UX, prefetching, typography, visual design), each with wrong and right code; reviews report file:line. Copied at 256a954.",
+  "homepage": "https://github.com/raphaelsalaja/userinterface-wiki/tree/256a954080c8bcf1b1ceb1e2a4079d1f24cf593a/skills",
+  "author": {
+    "name": "Raphael Salaja",
+    "url": "https://github.com/raphaelsalaja"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "caveman",
+  "version": "4.0.1",
+  "description": "Shorter answers with every technical fact kept: answer first, filler gone. The caveman skill only, without the upstream hooks and proxy.",
+  "author": {
+    "name": "Julius Brussee",
+    "url": "https://github.com/JuliusBrussee"
+  },
+  "homepage": "https://github.com/JuliusBrussee/caveman",
+  "license": "Apache-2.0"
+}

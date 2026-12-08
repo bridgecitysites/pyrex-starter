@@ -91,7 +91,7 @@ function execute(cfg, job) {
     onDone: (r) => {
       delete job.kill;
       const wrote = fs.existsSync(outFile) && fs.statSync(outFile).mtimeMs > before;
-      if (!wrote && r.result) fs.writeFileSync(outFile, `# ${job.label}\n\n${r.result}\n`);
+      if (!wrote && r.result && r.ok) fs.writeFileSync(outFile, `# ${job.label}\n\n${r.result}\n`);   // a failed run leaves no "output" (Dec 7: billing errors were filed as briefs)
       job.status = r.ok ? "done" : (job.status === "cancelled" ? "cancelled" : "failed");
       job.ended = new Date().toISOString(); job.ms = r.ms; job.cost = r.cost; job.tools = r.tools; job.error = r.err ? r.err.slice(0, 600) : "";
       fs.appendFileSync(path.join(ensureDir(path.join(VAULT, "receipts")), "jobs.jsonl"),

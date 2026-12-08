@@ -1,5 +1,5 @@
 import { slot as booksSlot, mountAll as booksMount, CONF as BOOKS } from "./books.js";
-// The Workstation: Pyrex's second page, for running each business. Opened with the Workstation button,
+// The Watchfire: Pyrex's second page, for running each business. Opened with the Watchfire button,
 // Ctrl+Shift+W, or by saying "switch to workstation" / "open e-commerce"; "main page" goes back.
 //   Overview   the globe (the old control centre's map engine) and every business, each one folding open
 //   per business  a deep dive laid out like the apps in that niche (Shopify, AgencyAnalytics, Pipedrive and
@@ -29,20 +29,21 @@ export async function open(key) {
   await warp(true);
   if (window.pyrexForge) window.pyrexForge.hideSilently();   // coming from the Forge
   if (window.pyrexBrain) window.pyrexBrain.hideSilently();   // coming from Amaterasu
-  document.body.dataset.page = "ws"; $("#ws").hidden = false; $("#wsbtn").setAttribute("aria-pressed", "true"); $("#wsbtn span").textContent = "Main page";
+  if (window.pyrexLantern) window.pyrexLantern.hideSilently();   // coming from the Lantern
+  document.body.dataset.page = "ws"; $("#ws").hidden = false; $("#wsbtn").setAttribute("aria-pressed", "true"); $("#wsbtn span").textContent = "The Hearth";
   if (!B) await load(); else render();
   load();                            // refresh in the background
 }
-// hide the Workstation without its animation (another page's switch is covering the screen)
+// hide the Watchfire without its animation (another page's switch is covering the screen)
 export function hideSilently() {
-  $("#ws").hidden = true; $("#wsbtn").setAttribute("aria-pressed", "false"); $("#wsbtn span").textContent = "Workstation"; placeOrb(false);
+  $("#ws").hidden = true; $("#wsbtn").setAttribute("aria-pressed", "false"); $("#wsbtn span").textContent = "The Watchfire"; placeOrb(false);
 }
 export async function close() {
   if (document.body.dataset.page !== "ws") return;
   await warp(false);
-  document.body.dataset.page = "main"; $("#ws").hidden = true; $("#wsbtn").setAttribute("aria-pressed", "false"); $("#wsbtn span").textContent = "Workstation";
+  document.body.dataset.page = "main"; $("#ws").hidden = true; $("#wsbtn").setAttribute("aria-pressed", "false"); $("#wsbtn span").textContent = "The Watchfire";
 }
-const STALE = `<div class="wcard"><h3>Pyrex needs a restart</h3><p>The page updated, but the bridge running on this PC is still the older one, so it can't serve the Workstation yet.</p>
+const STALE = `<div class="wcard"><h3>Pyrex needs a restart</h3><p>The page updated, but the bridge running on this PC is still the older one, so it can't serve the Watchfire yet.</p>
   <p>Double-click <b>Start Pyrex</b> (in the Pyrex folder on your Desktop, under os\\setup): it replaces the old bridge by itself.</p></div>`;
 async function load() {
   try {
@@ -52,18 +53,18 @@ async function load() {
   } catch { $("#wsmain").innerHTML = '<p class="empty">The bridge didn\'t answer. Start Pyrex from its shortcut.</p>'; }
 }
 
-// The switch between the main page and the Workstation, in Pyrex's own particles (owner, Dec 3):
+// The switch between the main page and the Watchfire, in Pyrex's own particles (owner, Dec 3):
 // fire catches along the bottom of the screen, gathers into a fire tornado, the tornado becomes Pyrex's
 // hologram (shell, ring and flame), and then the real hologram takes over: going in, it backs away into the
-// Workstation's background and hovers there behind the pages; coming out, it returns to its place on the main page.
+// Watchfire's background and hovers there behind the pages; coming out, it returns to its place on the main page.
 // The page swaps while the hologram holds. Click or Esc skips to the end. Reduced motion: a short fade.
 const orbEl = document.getElementById("orb"), orbHome = document.createComment("orb home");
 if (orbEl) orbEl.before(orbHome);
 const wsbg = (() => { const d = document.createElement("div"); d.id = "wsbg"; d.setAttribute("aria-hidden", "true"); document.body.prepend(d); return d; })();
-// put the hologram behind the Workstation, or back on the main page
+// put the hologram behind the Watchfire, or back on the main page
 export function placeOrb(onWs, front) {
   if (!orbEl) return;
-  if (onWs && document.body.dataset.wsholo === "off") onWs = false;   // Settings: no hologram behind the Workstation
+  if (onWs && document.body.dataset.wsholo === "off") onWs = false;   // Settings: no hologram behind the Watchfire
   if (onWs) { if (orbEl.parentElement !== wsbg) wsbg.append(orbEl); wsbg.classList.toggle("front", !!front); }
   else { wsbg.classList.remove("front"); if (orbEl.parentElement === wsbg) orbHome.after(orbEl); }
 }
@@ -203,7 +204,7 @@ function render() {
   if (!B) return;
   $("#wsnav").innerHTML = [`<button type="button" data-wstab="overview" aria-current="${tab === "overview"}"><i class="dot base"></i><span><b>Overview</b><small>${ST() ? `every ${esc(W().noun)}, at a glance` : "every business, on the map"}</small></span></button>`,
     ...(ST() ? [] : [`<button type="button" data-wstab="library" aria-current="${tab === "library"}"><i class="dot lib"></i><span><b>Skills library</b><small>every skill, and who uses it</small></span></button>`]),
-    ...BIZ().map(b => `<button type="button" data-wstab="${esc(b.key)}" aria-current="${tab === b.key}"><i class="dot ${light(b)}"></i><span><b>${esc(b.name)}</b><small>${esc(short(b.stage))}</small></span>${(b.waits || []).length ? `<em title="waiting on you">${b.waits.length}</em>` : ""}</button>`)].join("");
+    ...BIZ().filter(b => b.started !== false).map(b => `<button type="button" data-wstab="${esc(b.key)}" aria-current="${tab === b.key}"><i class="dot ${light(b)}"></i><span><b>${esc(b.name)}</b><small>${esc(short(b.stage))}</small></span>${(b.waits || []).length ? `<em title="waiting on you">${b.waits.length}</em>` : ""}</button>`)].join("");
   const b = BIZ().find(x => x.key === tab);
   if (ST() && !BIZ().length && tab === "overview") { renderEmpty(); pipelines.scan(); return; }
   if (tab === "library" && !ST()) renderLibrary(); else if (tab === "overview" || !b) renderOverview(); else renderBiz(b);
@@ -254,7 +255,7 @@ function renderOverview() {
     <aside class="wpulse">
       <h3>${st ? "Pulse" : "Company pulse"}</h3>
       <div class="wkpis two">${st ? kpiHTML({ label: cap(w.nouns) + " followed", value: all.length, source: "your profile" }) + kpiHTML({ label: "Linked to files", value: all.filter(b => b.source && b.source.type !== "none").length, source: "repos, folders and vaults" })
-        : kpiHTML({ label: "Businesses running", value: started.length, source: "repos on this PC" }) + kpiHTML({ label: "Planned", value: all.length - started.length, source: "hq/businesses" })}
+        : kpiHTML({ label: "Businesses running", value: started.length, source: "repos on this PC" }) + kpiHTML({ label: "Planned", value: all.length - started.length, source: "hq/businesses", note: all.filter(b => b.started === false).map(b => b.name).join(", ") })}
         ${kpiHTML({ label: "Waiting on you", value: waits, source: st ? "what each project waits on you for" : "each business's updates/latest.json", hot: waits > 0 })}${kpiHTML({ label: st ? "Changes, 30 days" : "Commits, 30 days", value: commits, source: st ? "git commits and edited notes" : "git log of each business repo" })}</div>
       <h3>Latest work</h3>
       <ul class="wfeed">${feed.map(f => `<li><time>${esc(f.date.slice(5))}</time><b>${esc(f.biz)}</b><span>${esc(f.text)}</span></li>`).join("") || '<li class="empty">No commits in 30 days.</li>'}</ul>
@@ -262,7 +263,7 @@ function renderOverview() {
   </section>
   <section class="wbizlist">
     <div class="wbizlist-head"><h3>${st ? esc(cap(w.nouns)) : "Businesses"}</h3><span><button type="button" class="link" data-foldall="open">Open all</button> · <button type="button" class="link" data-foldall="close">Fold all</button></span></div>
-    ${all.map(b => {
+    ${all.filter(b => b.started !== false).map(b => {
       const isFolded = folded[b.key] ?? !b.started;      // businesses that haven't started fold away by default
       return `<article class="wbiz${isFolded ? " folded" : ""}" data-biz="${esc(b.key)}">
         <header><button type="button" class="wfold" data-fold="${esc(b.key)}" aria-expanded="${!isFolded}" aria-label="${isFolded ? "Open" : "Fold"} ${esc(b.name)}"><i></i></button>
@@ -305,19 +306,20 @@ const TABS = {
   "r-d": [["overview", "Overview"], ["board", "Ideas board"], ["experiments", "Experiments"], ["watch", "Watchlist"], ["skills", "Skills"], ["agents", "Agents"], ["docs", "Documents"]],
 };
 function renderBiz(b) {
-  const tabs = b.tabs || (b.started ? (TABS[b.key] || [["overview", "Overview"], ["skills", "Skills"], ["agents", "Agents"]]) : [["overview", "Plan"], ["agents", "Agents (planned)"]]);
+  let tabs = b.tabs || (b.started ? (TABS[b.key] || [["overview", "Overview"], ["skills", "Skills"], ["agents", "Agents"]]) : [["overview", "Plan"], ["agents", "Agents (planned)"]]);
+  const home = (tabs.find(t => t[0] !== "studio") || tabs[0])[0];
   const cur = tabs.some(t => t[0] === sub[b.key]) ? sub[b.key] : tabs[0][0];
   $("#wsmain").innerHTML = `
   <header class="wshead"><div><h2><i class="dot ${light(b)}"></i>${esc(b.name)}</h2><p>${esc(b.sub)}${b.model ? ` · laid out like ${esc(b.model)}` : ""}${b.packet ? ` · update packet ${esc(b.packet.date)}` : ""}</p></div>
-    <div class="wshead-acts">${b.started && !b.missing ? `<button type="button" class="btn" data-wsterm="${esc(b.key)}">Open Claude Code here</button><button type="button" class="btn" data-wsskill="${esc(b.updateSkill || "business-update")}" data-repo="${esc(b.key)}">Run ${b.updateSkill ? "project" : "business"} update</button>` : ""}</div></header>
+    <div class="wshead-acts">${b.started && !b.missing ? `<button type="button" class="btn yes" data-wsforge="${esc(b.key)}">Work on it in the Forge</button><button type="button" class="btn" data-wsskill="${esc(b.updateSkill || "business-update")}" data-repo="${esc(b.key)}">Run ${b.updateSkill ? "project" : "business"} update</button>` : ""}</div></header>
   ${b.started && !b.missing ? `<form class="wask" data-wsask="${esc(b.key)}" autocomplete="off"><input type="text" placeholder="Ask Pyrex about ${esc(b.name)}… (e.g. what's the bottleneck?)" aria-label="Ask about ${esc(b.name)}"><button type="submit" class="btn">Ask</button></form><div class="wanswer" id="wanswer" hidden></div>` : ""}
   <nav class="wsubtabs" role="tablist">${tabs.map(([k, n]) => `<button type="button" role="tab" data-wssub="${k}" aria-selected="${k === cur}">${esc(n)}</button>`).join("")}</nav>
   <div class="wsbody">${b.missing ? '<p class="empty">This repo isn\'t on this PC yet. Run Install Pyrex to clone it.</p>' : section(b, cur)}</div>`;
   // the books card on each first page, then fill every books slot on the page
-  if (!b.missing && (b.books || BOOKS[b.key]) && cur === tabs[0][0]) { const g = $("#wsmain .wsbody .wgrid"), first = g && g.querySelector(":scope > .wcard"); if (first) first.insertAdjacentHTML("afterend", booksSlot(b.key, "summary")); else if (g) g.insertAdjacentHTML("afterbegin", booksSlot(b.key, "summary")); }
+  if (!b.missing && (b.books || BOOKS[b.key]) && cur === home) { const g = $("#wsmain .wsbody .wgrid"), first = g && g.querySelector(":scope > .wcard"); if (first) first.insertAdjacentHTML("afterend", booksSlot(b.key, "summary")); else if (g) g.insertAdjacentHTML("afterbegin", booksSlot(b.key, "summary")); }
   booksMount($("#wsmain"));
   // the agent network sits on every business's first page (second card) and tops its Agents page
-  if (!b.missing && b.agents && b.agents.departments && b.agents.departments.length && (cur === tabs[0][0] || cur === "agents")) {
+  if (!b.missing && b.agents && b.agents.departments && b.agents.departments.length && (cur === home || cur === "agents")) {
     const body = $("#wsmain .wsbody"), grid = body.querySelector(".wgrid"), first = grid && grid.querySelector(":scope > .wcard");
     const html = agentNetHTML(b);
     if (cur === "agents" || !grid) body.insertAdjacentHTML("afterbegin", html);
@@ -409,7 +411,7 @@ function agentsHTML(b) {
 }
 function docsHTML(b) {
   const list = b.docs || b.research || [];
-  return `<div class="wcard"><h3>Documents</h3><ul class="wdocs">${list.map(d => `<li><button type="button" data-bizdoc="${esc(b.key)}" data-path="${esc(d.path)}">${esc(d.title)}</button><small>${esc(d.path)}</small></li>`).join("") || '<li class="empty">None found.</li>'}</ul></div>`;
+  return `<div class="wcard"><h3>Documents</h3><ul class="wdocs">${list.map(d => `<li><button type="button" data-bizdoc="${esc(b.key)}" data-path="${esc(d.path)}">${esc(d.title)}</button>${d.title !== d.path ? `<small>${esc(d.path)}</small>` : ""}</li>`).join("") || '<li class="empty">None found.</li>'}</ul></div>`;
 }
 const money = (n) => "$" + Number(n || 0).toLocaleString("en-CA");
 
@@ -427,14 +429,14 @@ const SECTIONS = {
           <div class="wcard"><h3>By niche</h3>${bars(c.niches)}<h4>By temperature</h4>${bars(c.temps)}</div></div>`;
     },
     projects: (b) => booksSlot(b.key, "crm"),
-    money: (b) => { const m = b.money; return `<div class="wgrid"><div class="wcard span2"><h3>Clients and money <span class="wmuted">like Moxie's client snapshot and quick P&amp;L</span></h3>
+    money: (b) => { const m = b.money; if (!m.clients) return booksSlot(b.key, "money"); return `<div class="wgrid"><div class="wcard span2"><h3>Clients and money <span class="wmuted">like Moxie's client snapshot and quick P&amp;L</span></h3>
       <div class="wkpis">${kpiHTML({ label: "Clients", value: m.clients, source: m.source })}${kpiHTML({ label: "Build revenue", value: money(m.builds), source: m.source })}${kpiHTML({ label: "Deposits in", value: money(m.deposits), source: m.source })}
       ${kpiHTML({ label: "Monthly care (MRR)", value: money(m.mrr), source: m.source })}${kpiHTML({ label: "Expenses", value: money(m.spent), source: m.source })}${kpiHTML({ label: "Profit so far", value: money(m.deposits - m.spent), source: "deposits minus expenses" })}</div>
       ${m.clients ? "" : '<p class="empty">No clients yet. The first one lands here with its build price, deposit, balance and monthly care fee.</p>'}<p class="wsrc">Source: ${esc(m.source)}</p></div></div>${booksSlot(b.key, "money")}`; },
   },
   "e-commerce": {
     overview: (b) => `<div class="wgrid">
-      <div class="wcard span2"><h3>Today <span class="wmuted">Shopify's home shows sessions, total sales, orders and conversion rate; these fill in once the store is connected</span></h3><div class="wkpis">${b.kpis.map(kpiHTML).join("")}</div></div>
+      <div class="wcard span2"><h3>Today</h3><div class="wkpis">${b.kpis.map(kpiHTML).join("")}</div></div>
       <div class="wcard span2"><h3>Launch path</h3>${pipeHTML(b.pipeline, true)}</div>
       <div class="wcard"><h3>Things to do next</h3><div class="wnext"><p><span>Next</span>${esc(b.shop1.next || b.next)}</p>${b.blocked ? `<p><span>Blocked on</span>${esc(b.blocked)}</p>` : ""}</div>${(b.waits || []).length ? `<ol class="waiting">${b.waits.map(w => `<li>${esc(w)}</li>`).join("")}</ol>` : ""}</div>
       <div class="wcard"><h3>Shop #1</h3><div class="wnext"><p><span>Stage</span>${esc(b.shop1.stage)}</p><p><span>Locked</span>${esc(b.shop1.locked)}</p>${b.shop1.name ? `<p><span>Proposed name</span>${esc(b.shop1.name)}</p>` : ""}${b.shop1.proposal ? `<p><span>Proposal</span>${esc(b.shop1.proposal)}</p>` : ""}</div></div>
@@ -451,19 +453,18 @@ const SECTIONS = {
       <div class="wcard span2"><h3>Agency path</h3>${pipeHTML(b.pipeline, true)}</div>
       <div class="wcard"><h3>Decisions to confirm <span class="wmuted">${b.decisions.done} of ${b.decisions.of}</span></h3><div class="wbar"><i style="width:${b.decisions.of ? (100 * b.decisions.done / b.decisions.of) : 0}%"></i></div>
         <p class="wmuted">${esc(b.decisions.text)}</p><div class="wnext"><p><span>Next</span>${esc(b.next)}</p></div></div>
-      <div class="wcard"><h3>Clients</h3><p class="empty">No clients yet. AgencyAnalytics opens on a grid of client cards (each with its channels and results); ours fills in from the first signed client.</p>${b.rdQuestion ? `<p class="wmuted">R&amp;D's open question: ${esc(b.rdQuestion)}</p>` : ""}</div></div>`,
+      ${b.rdQuestion ? `<div class="wcard"><h3>R&amp;D's open question</h3><p class="wmuted">${esc(b.rdQuestion)}</p></div>` : ""}</div>`,
     clients: (b) => booksSlot(b.key, "crm"),
     playbook: (b) => `<div class="wcard"><h3>First-client playbook <span class="wmuted">${b.playbook.length} steps</span></h3><ol class="wsetup">${b.playbook.map(s => `<li><i></i><div><b>${esc(s)}</b></div></li>`).join("")}</ol><p class="wsrc">Source: docs/first-client-step-by-step.md</p></div>`,
-    money: (b) => `${booksSlot(b.key, "money")}<div class="wcard"><h3>From the agency's own files</h3><div class="wkpis">${b.kpis.filter(k => /revenue|spent|clients/i.test(k.label)).map(kpiHTML).join("")}</div><p class="empty">Retainers, ad spend under management and invoices appear with the first client.</p></div>`,
+    money: (b) => `${booksSlot(b.key, "money")}<div class="wcard"><h3>From the agency's own files</h3><div class="wkpis">${b.kpis.filter(k => /revenue|spent|clients/i.test(k.label)).map(kpiHTML).join("")}</div></div>`,
   },
   clipping: {
     overview: (b) => `<div class="wgrid">
       <div class="wcard span2"><h3>Channel analytics</h3><div class="wkpis">${b.kpis.map(kpiHTML).join("")}</div></div>
-      <div class="wcard"><h3>Latest content performance</h3><p class="empty">Nothing posted yet. Like YouTube Studio's card, this shows the latest clip's views, click-through and watch time once accounts exist.</p></div>
       <div class="wcard"><h3>Decisions for you</h3><ol class="waiting">${b.decisions.map(d => `<li><b>${esc(d.q)}</b> ${esc(d.detail)}</li>`).join("")}</ol></div>
       <div class="wcard span2"><h3>Pipeline</h3>${pipeHTML(b.pipeline, true)}</div></div>`,
     money: (b) => booksSlot(b.key, "money"),
-    campaigns: (b) => `${booksSlot(b.key, "crm")}<div class="wcard"><h3>Campaign notes</h3><p class="empty">None joined. Content Rewards lists each campaign's rate per 1,000 views, platforms, remaining budget and payout limits; joined campaigns will show here with our views, earnings and payouts.</p></div>`,
+    campaigns: (b) => `${booksSlot(b.key, "crm")}`,
     decisions: (b) => `<div class="wcard"><h3>Decisions for you</h3><ol class="waiting">${b.decisions.map(d => `<li><b>${esc(d.q)}</b> ${esc(d.detail)}</li>`).join("")}</ol><p class="wsrc">Source: STATUS.md</p></div>`,
   },
   "r-d": {
@@ -548,6 +549,7 @@ document.addEventListener("click", async (e) => {
   if (t.dataset.level) return document.dispatchEvent(new CustomEvent("cc:map-level", { detail: { level: t.dataset.level } }));
   if (t.classList.contains("k-map-toggle")) { t.setAttribute("aria-pressed", t.getAttribute("aria-pressed") === "false" ? "true" : "false"); document.dispatchEvent(new CustomEvent("cc:map-toggle")); return; }
   if (t.dataset.wsterm) { HUD().newTerminal ? HUD().newTerminal(t.dataset.wsterm) : null; return; }
+  if (t.dataset.wsforge) { if (window.pyrexForge) window.pyrexForge.open(t.dataset.wsforge); return; }
   if (t.dataset.wsskill) { const r = await jpost("/api/skills/run", { skill: t.dataset.wsskill, repo: t.dataset.repo }); HUD().note && HUD().note(r.ok ? `${r.job.label}: running. The report lands in the vault.` : r.error); return; }
   if (t.dataset.bizdoc) { const r = await fetch(`/api/biz/${t.dataset.bizdoc}/doc?path=${encodeURIComponent(t.dataset.path)}`, { headers: { "x-pyrex-token": TOKEN } }); HUD().showDoc && HUD().showDoc(t.dataset.path, r.ok ? await r.text() : null); return; }
 });

@@ -66,7 +66,7 @@ export function brain(cfg, fresh = false) {
       const n = (perDir.get(parent) || 0) + 1; perDir.set(parent, n);
       if (/^SKILL\.md$/.test(name)) { mdIds.set(f, parent); continue; }   // a skill is its folder
       if (n > MAX_PER_DIR) continue;
-      const kind = /(^|\/)agents\//.test(f) ? "agent" : /^vault\//.test(f) ? "memory" : /^(README|CLAUDE|STATUS|MEMORY|SESSION_LOG|WORKSTATION|CATALOG)\.md$/i.test(name) ? "key" : "note";
+      const kind = /(^|\/)agents\//.test(f) ? "agent" : /^vault\//.test(f) ? "memory" : /^(README|CLAUDE|STATUS|MEMORY|SESSION_LOG|WATCHFIRE|CATALOG)\.md$/i.test(name) ? "key" : "note";
       const label = isPriv && !/^(README|index)\.md$/i.test(name) ? hidden(key, rel, name) : clean(name.replace(/\.md$/i, ""));
       const id = key + ":" + f;
       if (add(id, label, kind, key)) { link(parent, id, "holds"); mdIds.set(f, id); }

@@ -7,6 +7,8 @@ import os from "node:os";
 import { spawnSync } from "node:child_process";
 import { ROOT, OS_DIR, VAULT, REPOS, repoDir } from "./config.mjs";
 import { ensureCore } from "./core.mjs";
+import { keysFile } from "./keys.mjs";
+import { phoneStatus } from "./phone.mjs";
 import { which } from "./engine.mjs";
 import { voiceStatus } from "./voice.mjs";
 import { claudeLogsDir } from "./usage.mjs";
@@ -55,6 +57,19 @@ export async function doctor(cfg, { bridgeUp = true } = {}) {
   { const c = ensureCore(); const missing = c.plugins.filter(p => !p.declared).map(p => p.name);   // the skills every Pyrex must have
     add("Core skills", c.errors.length ? "bad" : missing.length ? "warn" : "ok", `${c.skills.length} always installed (${c.skills.join(", ")})${c.restored.length ? "; put back: " + c.restored.join(", ") : ""}${missing.length ? "; not declared: " + missing.join(", ") : ""}`,
       c.errors.length ? c.errors.join("; ") : missing.length ? "Add claude-security from Anthropic's plugin directory: in a Claude Code terminal, /plugin, then install claude-security." : ""); }
+  // security (Dec 7): who can reach Pyrex from a phone, and whether updates are signed
+  { const hosts = cfg.remoteHosts || [];
+    add("Phone access", hosts.length ? (cfg.phoneFull ? "warn" : "ok") : "ok", hosts.length ? `On through Tailscale (${hosts.join(", ")}); the phone ${cfg.phoneFull ? "may do everything, terminals and settings included" : "may read, talk and confirm cards only"}` : "Off: only this PC reaches Pyrex",
+      hosts.length && cfg.phoneFull ? "Settings → Phone: switch off \"What the phone may do\" unless you need terminals from the phone." : "");
+    if (hosts.length) { const ps = phoneStatus(cfg), who = cfg.phoneLogins || [];
+      add("Phone: who gets in", ps.funnel ? "warn" : who.length ? "ok" : "warn", ps.funnel ? "Tailscale Funnel (the public internet) is on for this PC. Pyrex refuses those requests, but Funnel shouldn't be on" : who.length ? "Only devices signed in to Tailscale as " + who.join(", ") : "Any device on this PC's Tailscale network (its account wasn't read yet)",
+        ps.funnel ? "In a terminal on this PC: tailscale funnel reset" : who.length ? "" : "Settings → Phone → Check again, with Tailscale signed in."); } }
+  { let ed = {}; try { ed = JSON.parse(fs.readFileSync(path.join(OS_DIR, "edition.json"), "utf8")); } catch {}
+    if (ed.edition === "starter") add("Updates", ed.updates ? (ed.updateKey ? "ok" : "warn") : "ok", ed.updates ? (ed.updateKey ? "From " + ed.updates + ", signed releases only" : "From " + ed.updates + ", not yet signed (the next update brings the key)") : "This copy doesn't take updates",
+      ed.updates && !ed.updateKey ? "Ask whoever shared Pyrex to publish an update; from then on only signed releases install." : "");
+    else { let rel = {}; try { rel = JSON.parse(fs.readFileSync(path.join(ROOT, "tools", "starter-release.json"), "utf8")); } catch {}
+      const key = path.join(path.dirname(keysFile()), "release-signing.pem");
+      if (rel.repo) add("Starter releases", fs.existsSync(key) ? "ok" : "warn", fs.existsSync(key) ? "Signed with this PC's release key" : "No release key yet (made at the next Publish)", fs.existsSync(key) ? "Back up release-signing.pem from Pyrex's AppData folder: without it, shared copies need a fresh zip once." : ""); } }
   try { const f = path.join(VAULT, ".doctor-" + process.pid); fs.writeFileSync(f, ""); fs.unlinkSync(f); add("Vault", "ok", "writable at " + VAULT); }
   catch (e) { add("Vault", "bad", "can't write to " + VAULT + " (" + (e.code || e.message) + ")", "Check the folder isn't read-only or synced by OneDrive with files on demand."); }
 

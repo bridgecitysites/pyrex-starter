@@ -1,0 +1,297 @@
+{
+ "salon-website": {
+  "what": "One of the eleven industry skills in odehofficial/claude-website-skills, copied alone: intake questions for a beauty, grooming or wellness business, what converts (visible prices, real portfolio, instant booking, stylist profiles, mobile first) and industry rules (no guaranteed results, consent for before/after photos, patch-test notices, cancellation policy, medical-style care for injectables and",
+  "verdict": "Approved (owner, Nov 20): SkillSpector 0, 0 findings, 100% coverage; one markdown file, no scripts or hooks, copied unedited at `8d79a30`. In Web Forge, use it for the brief and the rules only: its fixed language-choice first reply and its `website-launch` handoff (Next.js, Vercel) don't apply, and ",
+  "cost": "Free (MIT)"
+ },
+ "motion-creative-strategy": {
+  "what": "Motion's eight creative strategy skills: brand intake (interview plus web research into a brand context doc), review audit (scores reviews, pulls word-for-word pain, moments and transformations), creative strategy engine (pain \u00d7 persona \u00d7 awareness stage), creative mechanics, hook writing, hook tactics, hook voice patterns, visual formats",
+  "verdict": "Approved: instructions only, copied at `8e467a3` without the sample images. SkillSpector 28 CAUTION: one \"don't judge me\" sample line. Owner approved (decision card, Nov 17)",
+  "cost": "Free (MIT)"
+ },
+ "kelpi-meta-ads": {
+  "what": "Kelpi's Meta Ads Growth OS: 16 skills from brand reader, buyer-language miner and competitor teardown to angle writer, creative director, media buyer (one broad campaign built PAUSED), daily auditor, two-condition fatigue rule, budget pacer, pixel check and reports",
+  "verdict": "Approved: instructions only, copied at `c046a25`. SkillSpector 31 CAUTION: \"never judge an ad against another ad's baseline\". Account skills follow our read-only, approval-per-launch rule. Owner approved (Nov 17)",
+  "cost": "Free (MIT); account skills need a Meta Ads MCP"
+ },
+ "ad-campaign-director": {
+  "what": "An ad campaign director agent plus the ads-agency-pro skill: 4-line client brief \u2192 research, strategy, tracking, paused builds, a hard launch gate, daily optimisation and a client report, with geo and industry guides and templates (intake, brief, launch-approval diff, weekly report)",
+  "verdict": "Approved with limits: markdown and JSON only, copied at `a660173`. SkillSpector 42 CAUTION: a YARA hit on Google consent-mode notes and agent-autonomy wording. Its \"daily optimisation\" stays read-only and every launch or budget change needs the owner's OK. New repo, judge by content. Owner approved ",
+  "cost": "Free (MIT)"
+ },
+ "chappie": {
+  "what": "35 lifecycle, CRM and email skills: welcome and activation, cart and win-back, repeat purchase, consent and preferences, deliverability, segmentation, email copy and design, promo calendar, loyalty",
+  "verdict": "Approved: installed from GitHub pinned at `be31255`. SkillSpector 100 DO_NOT_INSTALL by score; every high line read: legal-text quotes, regulator URLs and contributor templates in `.github/`. One local validator script we never run. Owner approved (Nov 17)",
+  "cost": "Free (MIT)"
+ },
+ "caveman": {
+  "what": "Makes Claude answer shorter: answer first, filler gone, every technical fact kept. The skill only, without the upstream hooks and proxy",
+  "verdict": "Approved: instructions only. Tunde: FACT, 30\u201351% fewer output tokens (Sep 11)",
+  "cost": "Free (Apache-2.0)"
+ },
+ "i-have-adhd": {
+  "what": "Answers shaped to act on: next action first, numbered steps, one next step at the end. Turn it on with /i-have-adhd",
+  "verdict": "Approved: instructions only. Tunde: FACT (Oct 7)",
+  "cost": "Free (MIT)"
+ },
+ "ponytail": {
+  "what": "Makes coding agents write the smallest change that fully solves the task. The skill only, without the upstream hooks",
+  "verdict": "Approved: instructions only. Tunde: FACT, 10% cheaper (Oct 9)",
+  "cost": "Free (MIT)"
+ },
+ "claude-security": {
+  "what": "Scans our own code for security holes, double-checks every finding, and drafts patches it never applies",
+  "verdict": "Approved: official Anthropic, runs locally. Its licence allows internal use only, so it's linked, not copied",
+  "cost": "Free; scans use a lot of Claude usage"
+ },
+ "playwright": {
+  "what": "Gives Claude a real browser to open, screenshot and test the sites it builds",
+  "verdict": "Approved: Microsoft's MCP. Downloads its latest version at each start and can browse any site",
+  "cost": "Free"
+ },
+ "context7": {
+  "what": "Current documentation for any code library",
+  "verdict": "Approved: sends library questions to Upstash's server",
+  "cost": "Free (anonymous rate limits)"
+ },
+ "small-business": {
+  "what": "44 business skills: restock, review replies, cash flow, invoices, social content, ads",
+  "verdict": "Approved: instructions only. 35 optional connectors stay off until you log in; every send, post or payment waits for your OK",
+  "cost": "Free; connectors may need paid accounts"
+ },
+ "marketing": {
+  "what": "Campaign plans, competitor briefs, content, email sequences, performance reports, SEO audits",
+  "verdict": "Approved: instructions only; optional connectors",
+  "cost": "Free"
+ },
+ "design": {
+  "what": "Design critique, accessibility audits, design systems, UX copy, developer handoff specs",
+  "verdict": "Approved: instructions only; optional connectors",
+  "cost": "Free"
+ },
+ "impeccable": {
+  "what": "Design rules plus 24 commands (audit, critique, polish, typeset, layout\u2026) that catch AI-looking interfaces",
+  "verdict": "Approved, rules only: copied without its auto-running engine, which downloads a compiled program and runs it on every edit",
+  "cost": "Free"
+ },
+ "emil-design-skills": {
+  "what": "13 web skills on animation and interface polish from a design engineer who worked at Vercel and Linear",
+  "verdict": "Approved: plain-text skills, copied",
+  "cost": "Free"
+ },
+ "taste-skill": {
+  "what": "Art direction for sites and app screens: a researched style library, open-collection images with credits, real-browser checks",
+  "verdict": "Approved: its helper code opens a local browser and downloads open-collection images; check each image's licence before client use",
+  "cost": "Free"
+ },
+ "stitch-design": {
+  "what": "Design screens in Google Stitch, turn code into designs, manage design systems, extract static HTML",
+  "verdict": "Approved: connecting Stitch and its key is an ask-first step; uploads go to Google with your key",
+  "cost": "Free; needs a Google Stitch API key"
+ },
+ "stitch-utilities": {
+  "what": "Stitch helpers: DESIGN.md and SITE.md, prompt enhancement, taste design system, the build loop",
+  "verdict": "Approved: instructions only",
+  "cost": "Free"
+ },
+ "claude-md-management": {
+  "what": "Audits CLAUDE.md files and proposes additions from a session",
+  "verdict": "Approved: official Anthropic, instructions only; edits only the changes you approve",
+  "cost": "Free"
+ },
+ "claude-code-setup": {
+  "what": "Recommends hooks, skills, MCP servers and subagents for a project",
+  "verdict": "Approved: official Anthropic, read-only",
+  "cost": "Free"
+ },
+ "humanizer": {
+  "what": "Rewrites AI-sounding text so it reads like a person wrote it, using Wikipedia's list of AI-writing tells",
+  "verdict": "Approved: one plain-text skill; for readers, not for fooling detectors",
+  "cost": "Free"
+ },
+ "skillspector": {
+  "what": "NVIDIA's skill-inspector: a safety verdict for any skill from a scanner run plus a read of its source",
+  "verdict": "Approved: guide copied; the scanner installs only with your OK. Our review checklist now runs it first when installed",
+  "cost": "Free; the scanner is a separate install"
+ },
+ "marketing-skills": {
+  "what": "52 marketing skills that share one product brief: copywriting, landing-page conversion, ad creative, pricing, offers, email sequences, SEO, cold email",
+  "verdict": "Approved: instructions only. Account tools and anything that creates campaigns or sends email stay ask-first. Its partner plugs (\u25c6, Magister) are ads, not advice. Its cold-email advice follows US rules; Web Forge follows CASL. Ad research (its Ad Library workflow): copy the structure of winning ads,",
+  "cost": "Free; its account tools need your API keys"
+ },
+ "last30days": {
+  "what": "What people said about a topic in the last 30 days on Reddit, Hacker News, YouTube and Polymarket (free), plus TikTok, Instagram and X (keys), as a brief with sources",
+  "verdict": "Approved with limits: free sources only, never read browser cookies, never publish to ht-ml.app, keys only with your OK. Its 70,000-line engine was scanned, not read in full. Needs Python 3.12+; YouTube needs yt-dlp",
+  "cost": "Free sources need no key; ScrapeCreators gives 10,000 free calls, then paid"
+ },
+ "markitdown": {
+  "what": "Microsoft's converter: PDFs, Word, Excel, PowerPoint, web pages and EPUBs into Markdown, in bulk (a folder of supplier catalogs, say)",
+  "verdict": "Approved as a tool, without its connector. Audio files go to Google's free speech service, so keep private recordings out",
+  "cost": "Free"
+ },
+ "hyperframes": {
+  "what": "Claude writes an animated web page and HyperFrames renders it to MP4 here: product promos, captions, a video tour of a website from its link",
+  "verdict": "Approved, stats off: projects set HYPERFRAMES_NO_TELEMETRY=1, which also blocks its rating reports. A HeyGen sign-in only with your OK. Needs Node 22+, FFmpeg and Chrome",
+  "cost": "Free locally; HeyGen avatars and voices use paid credits"
+ },
+ "ad-remixer": {
+  "what": "Turns filmed hooks, bodies and CTAs into every ad combination (10 \u00d7 3 \u00d7 2 = 60), named so results trace back to each part, and ranks the parts from the ad platform's report",
+  "verdict": "Approved: our own skill, written on the owner's request; tested on dummy clips (mixed sizes, frame rates, a silent clip, captions; no audio gaps at the joins). Uploading and ad spend stay ask-first",
+  "cost": "Free (FFmpeg)"
+ },
+ "competitor-watch": {
+  "what": "Weekly snapshots of competitors' prices, sales, stock, new products and promos, compared exactly with last week in a short brief",
+  "verdict": "Approved: our own skill, tested on a fake Shopify store and on real data fetched with Exa. Public pages only, robots.txt respected. The weekly scheduled run starts once Shop #1's competitors are picked, with the owner's OK",
+  "cost": "Free"
+ },
+ "onmodel": {
+  "what": "Checks whether an AI product or on-model photo still shows the real product (shape, colour, material, printed text, parts, scale) with a Verified yes or no; shoot-brief writes the prompt and risks before generating",
+  "verdict": "Approved: skills only, copied without the Gemini CLI. Two small Python scripts, standard library only, local scoring. A first screen, not a certificate. Run it before publishing any AI product image",
+  "cost": "Free (Apache-2.0); no key"
+ },
+ "samdabs-marketing": {
+  "what": "Three plain-text skills: a free-sources lead finder (ranked top 20 with a sourced reason each, outreach drafted for a person to send, CASL/CAN-SPAM checked first), an AI footprint audit and a local SEO audit of a Google Business Profile",
+  "verdict": "Approved: instructions only; no scripts, no network, nothing sent. Never guesses emails or logs into social accounts",
+  "cost": "Free (MIT)"
+ },
+ "ugc-ad-studio": {
+  "what": "UGC video ad scripts: angles each backed by a real review or competitor-ad quote, scripts linted (problem in line 1, product before halfway, 85 words max, no \"guaranteed\" or \"#1\"), a filming brief",
+  "verdict": "Approved: skill plus `ugc.py` (standard library only). Only network use is the optional PostOnce posting and results steps, which need a `POSTONCE_API_KEY`: keep them off; posting is ask-first",
+  "cost": "Free (MIT)"
+ },
+ "reverse-engineering-marketing": {
+  "what": "Evidence-tagged teardown of a competitor's marketing (ad libraries, landing pages, tracking tags, posts, reviews); quick, standard or deep; read-only ads-account mapping",
+  "verdict": "Approved: instructions plus a read-only page scan script and a local CSV mapper; sends nothing. Reuse structure, never a rival's creative or claims",
+  "cost": "Free (MIT)"
+ },
+ "founder": {
+  "what": "14 founder skills: validate idea, competitor matrix, pricing strategy, go-to-market on $0\u2013500/mo, landing page copy, email sequence, status",
+  "verdict": "Approved: instructions only; skills may only edit `founder/` plus web search. Tunde: likely FACT for pricing-strategy (Sep 18)",
+  "cost": "Free (MIT) plus Claude usage"
+ },
+ "searchos": {
+  "what": "SEO, answer-engine and AI-search checks for a store or site: keyword picks, on-page and schema checks, indexability, a sampled live site audit",
+  "verdict": "Approved (owner: everything in the library is verified; scan and apply). Instructions plus 13 small Python scripts, standard library only; they fetch only the URLs you give them. Copied without its screenshots. Overlaps marketing-skills' SEO skills",
+  "cost": "Free (MIT)"
+ },
+ "ecommerce-scraper-skills": {
+  "what": "Four local skills that score scraper exports: price per unit, Amazon review trend and complaints, winning Facebook ads, Reddit's most recommended products",
+  "verdict": "Approved (owner: everything in the library is verified; scan and apply). Bundled Node scripts use only fs and path: no network. Its \"paid Nero Labs tool\" and Apify actor mentions are ads; don't use them without the owner's OK",
+  "cost": "Free (MIT); needs exported data (an Apify run or a manual export)"
+ },
+ "social-media-image-sizes": {
+  "what": "Exact image sizes, safe zones and upload limits for 14 platforms (Shopify, Etsy, TikTok, Instagram, Pinterest and more), plus a script that crops an image to fit and previews the covered areas",
+  "verdict": "Approved: [review](reviews/social-media-image-sizes.md)",
+  "cost": "Free (MIT code; data CC BY 4.0)"
+ },
+ "rebeccarae-marketing": {
+  "what": "21 practitioner marketing skills: Meta and TikTok ads audits, account structure, wasted spend, cross-platform audit, competitor ads, ICP and market research, copywriting, CRO, A/B tests, UTM attribution, pricing, email composer, retention and a read-only Klaviyo analyst",
+  "verdict": "Approved with limits (owner, Nov 18): SkillSpector 100 by score, every finding read, all templates and docs. Klaviyo read-only, no MCP; Meta read-only until the owner approves",
+  "cost": "Free (MIT); Klaviyo analyst needs a read-only key"
+ },
+ "adkit-ads-strategy": {
+  "what": "AdKit's Meta and Google ads strategy guides: setup, tracking, structure, creative, launch and optimisation, done by hand in Ads Manager",
+  "verdict": "Approved (owner, Nov 18): SkillSpector 20, SAFE. Strategy only; AdKit's paid CLI and MCP left out",
+  "cost": "Free (MIT)"
+ },
+ "ad-maker": {
+  "what": "Hooks, short-form ad scripts, UGC briefs, storyboards, angle matrices and image-ad prompts from 30 hook frameworks, with 11 slash commands",
+  "verdict": "Approved (owner, Nov 18): SkillSpector 8, SAFE. Instructions only; works offline",
+  "cost": "Free (MIT); optional HookAds key stays unset"
+ },
+ "clip-forge": {
+  "what": "lowdevco's ClipForge: a long video, podcast, gameplay recording or match in, edited 1080\u00d71920 Shorts, Reels and TikToks out. Finds moments from the transcript, sound, motion and kill feed; shows a scored table and waits for approval; renders with colour grade, punch-ins, slow motion, speaker tracking, a headline and word-by-word captions; writes titles, captions and hashtags",
+  "verdict": "Approved (owner's Green light, Nov 18): SkillSpector 78 from heuristics (a script path it couldn't follow, subprocess calls to ffmpeg); read by hand, clean. Vendored at `0b9c504` without the author's build tools. Only footage we have rights to, and Rockstar's policy for GTA",
+  "cost": "Free (MIT); runs locally with ffmpeg, OpenCV and faster-whisper"
+ },
+ "unslop-ui": {
+  "what": "Finds and removes the \"AI look\" (default shadcn, purple gradients, Inter, three-card hero, emoji icons), ranked from a 3.2M-post Reddit analysis, with a read-only local scanner",
+  "verdict": "Approved (owner's Green light, Nov 17): SkillSpector 10, SAFE. The one skill copied at `947953f`; its scanner only reads files",
+  "cost": "Free (MIT)"
+ },
+ "webdesign-agency-skills": {
+  "what": "Five commands built on impeccable: `/prospect-audit` turns any URL into a client-ready brief (\"what's costing you customers\", \"what we'd fix\"), `/improve`, `/lighthouse-100`, `/performance-audit`, `/responsive-check` at 8 widths",
+  "verdict": "Approved (owner's Green light, Nov 17): SkillSpector 71, all from the README; the commands are markdown only, read by hand. Use our playwright plugin rather than `@latest`; deploys and outreach stay behind Web Forge's gates",
+  "cost": "Free (Apache-2.0)"
+ },
+ "web-interface-guidelines": {
+  "what": "Vercel's Web Interface Guidelines as one review command: accessibility, focus, forms, animation, typography, performance and copy, reported as `file:line`",
+  "verdict": "Approved (owner's Green light, Nov 17): SkillSpector 7, SAFE. The command copied at `434b7f9`; Vercel's skill version fetches its rules from `main` at run time, so we don't use that one",
+  "cost": "Free (MIT)"
+ },
+ "website-rebuilder": {
+  "what": "Finds local businesses with outdated sites, checks they're alive (recent reviews, owner posts, domain dates), rebuilds 4 pages from their real content and makes a BEFORE/AFTER pitch card",
+  "verdict": "Approved (owner's Green light, Nov 17): SkillSpector 14, SAFE; the scripts fetch only the sites given and rdap.org. In Web Forge, skip its AI hero images (photo rule)",
+  "cost": "Free (MIT); Playwright for screenshots"
+ },
+ "frontend-design": {
+  "what": "Anthropic's official web design skill: ground the design in the subject, commit to an aesthetic before code, critique, restraint",
+  "verdict": "Approved (owner's Green light, Nov 17): SkillSpector 13, SAFE. Points at Anthropic's repo, pinned to `098f248`",
+  "cost": "Free (Apache-2.0)"
+ },
+ "gsap-skills": {
+  "what": "GreenSock's official GSAP skills: tweens, timelines, ScrollTrigger, plugins, utilities, React and performance",
+  "verdict": "Approved (owner's Green light, Nov 17): SkillSpector 55 from text matches; instructions only, read at `aed9cfd`",
+  "cost": "Free (MIT)"
+ },
+ "boring-marketing-agency": {
+  "what": "Six of boring-marketing-skills' 32: `start-here` writes a client's brand files from their site and reviews, then `find-local-clients`, `speed-to-lead`, `pitch-the-fix`, `meta-ads` (campaigns built PAUSED) and `performance-review`",
+  "verdict": "Approved (owner's Green light, Nov 19): SkillSpector 97 on the six (a script sending your own Places key to Google; `.env` key names read, never values); read by hand. Hooks, automations and the other 26 skills left out",
+  "cost": "Free (MIT); a Google Places key and a Meta token only if you add them"
+ },
+ "adswipe-creative-strategy": {
+  "what": "Ad Swipe File's 15 creative-strategy skills: find winning ads, map competitors and personas, audit a creative, write hooks from ads, generate concepts, weekly competitor review",
+  "verdict": "Approved (owner's Green light, Nov 17): SkillSpector 21. Skills only, markdown; the ad-library MCP is left out",
+  "cost": "Free (MIT); their ad library needs an account"
+ },
+ "marketing-audit-skills": {
+  "what": "Seven agency audit skills: business audit, customer and competitor research, journey audit with a visual report, playbook selection, action plan, client report",
+  "verdict": "Approved (owner's Green light, Nov 17): SkillSpector 10, SAFE. Two local Python helpers read: no network",
+  "cost": "Free (MIT)"
+ },
+ "vsl-script": {
+  "what": "Writes a video sales letter from a sourced inventory of facts and builds it as an animated HTML deck, checked in a headless browser",
+  "verdict": "Approved (owner's Green light, Nov 17): SkillSpector 21. Builder and check read: no network; Puppeteer pinned",
+  "cost": "Free (MIT)"
+ },
+ "a11y-tests": {
+  "what": "Writes Playwright and axe accessibility tests for every page, UI state and theme of a site, with a sitemap page finder",
+  "verdict": "Approved (owner's Green light, Nov 18): SkillSpector 63 from template references and preview commands; read by hand",
+  "cost": "Free (MIT); adds dev packages to the tested project"
+ },
+ "grilling": {
+  "what": "Matt Pocock's grilling: interviews you in numbered rounds, each question with a recommended answer, until no decision is left assumed; `/grill-me` starts it",
+  "verdict": "Approved (owner's Green light, Nov 17): SkillSpector 8, SAFE. Two short instruction files, read in full",
+  "cost": "Free (MIT)"
+ },
+ "dsers-dropshipping": {
+  "what": "DSers' skill: true profit per product, supplier and order problems, clean listings from supplier data, and a pre-launch rules check",
+  "verdict": "Approved (owner's Green light, Nov 17): SkillSpector 73 from README setup lines and its own no-passwords rule. The skill only: DSers' hosted MCP is left out",
+  "cost": "Free (MIT-0); the DSers connector needs a paid plan"
+ },
+ "shopify-theme-audit": {
+  "what": "Scores a Shopify theme out of 100 on speed, Core Web Vitals, accessibility, conversion, SEO and AI-search readiness, with the file, line and Liquid fix for each issue",
+  "verdict": "Approved (owner's Green light, Nov 17): SkillSpector 64 from changelog and example text. Markdown only",
+  "cost": "Free (MIT)"
+ },
+ "insightfulpipe-store-skills": {
+  "what": "Six store skills from exported reports: launch checklist, profit on ad spend, AOV optimizer, bundles and cross-sells, returns and refunds, ads playbook",
+  "verdict": "Approved (owner's Green light, Nov 17): highest SkillSpector score 21. Instructions only; 6 of 23",
+  "cost": "Free (MIT)"
+ },
+ "shopchief-picks": {
+  "what": "Nine of ShopChief's 360 commerce skills: product and trend research, supplier quotes and order control, offer review, product-page CRO, ad-to-page message match, creative fatigue, Meta account audit",
+  "verdict": "Approved (owner's Green light, Nov 17): highest SkillSpector score 15, SAFE. Markdown only; bans fake countdowns and reviews",
+  "cost": "Free (MIT)"
+ },
+ "ai-media-buying-skills": {
+  "what": "63 paid-media guides, 21 each for Meta, TikTok and Google Local Services Ads: tracking diagnostics, learning phase, scaling, funnel drop-off, hook and hold rate, fatigue, scripts, LSA disputes, reports",
+  "verdict": "Filed (owner's Green light, Nov 18): SkillSpector 40, markdown only. No skill headers, so they're reference docs, not a plugin",
+  "cost": "Free (MIT)"
+ },
+ "userinterface-wiki": {
+  "what": "Raphael Salaja's userinterface.wiki skill: 152 rules in 12 categories (the 12 animation principles for UI, snappy timing, exit animations, pseudo-elements, audio feedback, morphing icons, laws of UX, prefetching, typography, visual design), each with wrong and right code; reviews report `file:line`",
+  "verdict": "Approved (owner's Green light, Nov 19): SkillSpector 36 from a reference to its long guide and wording matches. Markdown only (157 files); the skill folder copied at `256a954`, not the website",
+  "cost": "Free (MIT)"
+ }
+}
