@@ -4,6 +4,8 @@
     "librarian": { "home": "general" }, "caveman": { "home": "general" }, "i-have-adhd": { "home": "general" }, "humanizer": { "home": "general" },
     "exec-team": { "home": "general" }, "ponytail": { "home": "general" }, "context7": { "home": "general" }, "grilling": { "home": "general" },
     "skillspector": { "home": "security" }, "claude-security": { "home": "security" },
+    "supply-chain-risk-auditor": { "home": "security" }, "static-analysis": { "home": "security" }, "differential-review": { "home": "security" }, "security-baseline": { "home": "security" },
+    "skill-scanner": { "home": "security" }, "agent-scan": { "home": "security" }, "gitleaks": { "home": "security" },
     "playwright": { "home": "websites", "also": ["e-commerce"] }, "design": { "home": "websites", "also": ["marketing"] }, "impeccable": { "home": "websites" },
     "emil-design-skills": { "home": "websites" }, "taste-skill": { "home": "websites" }, "stitch-design": { "home": "websites" }, "stitch-utilities": { "home": "websites" },
     "unslop-ui": { "home": "websites" }, "webdesign-agency-skills": { "home": "websites", "also": ["marketing"] }, "web-interface-guidelines": { "home": "websites" },

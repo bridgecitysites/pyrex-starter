@@ -1,5 +1,5 @@
 // Bumped whenever the HUD and the bridge change together; the HUD compares it with its own and offers a restart.
-export const BUILD = "2026-12-09.8";
+export const BUILD = "2026-12-09.9";
 // THE BRIDGE: one brain for every front door. The HUD (browser app) and the pyrex CLI both talk
 // to it; it routes each request (router.mjs), runs skills (jobs.mjs), opens terminals, speaks and
 // listens (voice.mjs), and writes a receipt of every request into the vault.

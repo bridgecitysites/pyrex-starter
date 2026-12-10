@@ -2,7 +2,7 @@
 const NEEDS_RESTART = '<span class="hot">PYREX NEEDS A RESTART TO LOAD ITS UPDATE</span>  ·  double-click <b>Start Pyrex</b> (it replaces the old bridge by itself)';
 // every button that needs Pyrex's state says so plainly when it isn't there, instead of doing nothing
 const needS = (title) => { if (S) return false; modal(title, `<p>${NEEDS_RESTART}</p><p class="dim">The page is newer than the bridge running on this PC, so the bridge can't answer it yet.</p>`); return true; };
-const HUD_BUILD = "2026-12-09.8";   // must match the bridge's BUILD (server.mjs)
+const HUD_BUILD = "2026-12-09.9";   // must match the bridge's BUILD (server.mjs)
 const TOKEN = document.querySelector('meta[name="pyrex-token"]').content;
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -409,7 +409,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ---------- modal + markdown ----------
-function modal(title, html, jobId) { $("#mtitle").textContent = title; $("#mbody").innerHTML = html; $("#modal").dataset.job = jobId || ""; if (!$("#modal").open) $("#modal").showModal(); }
+function modal(title, html, jobId) { $("#mtitle").textContent = title; $("#mbody").innerHTML = html; $("#modal").dataset.job = jobId || ""; delete $("#modal").dataset.kind; if (!$("#modal").open) $("#modal").showModal(); }
 $("#mclose").addEventListener("click", () => $("#modal").close());
 window.pyrexMD = (src) => md(src);   // the Studio shows markdown files the same way as reports
 function md(src) {
@@ -447,67 +447,98 @@ const libRow = (x, scope, cats) => `<label class="corerow lib" data-libname="${e
     <small class="dim">Sorted under <select data-libmove="${esc(x.name)}" aria-label="Category of ${esc(x.name)}">${cats.map(c => `<option value="${esc(c.key)}"${c.key === x.cat.home ? " selected" : ""}>${esc(c.label)}</option>`).join("")}</select>${x.cat.by === "you" ? " (your choice)" : ""}</small></span>${x.core ? `<span class="dim">core · always installed</span>` : `<span class="tog"><input type="checkbox" data-libset="${esc(x.name)}" ${x.on || x.viaRepo ? "checked" : ""}><i></i></span>`}</label>`;
 function libGroups(L, scope, label) {
   const sets = L.sets || [], cats = L.categories || [], by = (f) => sets.filter(f), row = (x) => libRow(x, scope, cats);
-  const sec = (title, list, open = true) => list.length ? `<details class="libgrp" ${open ? "open" : ""}><summary><b>${esc(title)}</b> <small class="dim">${list.length}</small></summary><div class="corelist">${list.map(row).join("")}</div></details>` : "";
+  const isOn = (x) => x.on || x.viaRepo || x.core;
+  const sec = (title, list, open = false) => list.length ? `<details class="libgrp" ${open ? "open" : ""}><summary><b>${esc(title)}</b> <small class="dim">${list.length}${list.some(isOn) ? ` · ${list.filter(isOn).length} on` : ""}</small></summary><div class="corelist">${list.map(row).join("")}</div></details>` : "";
   const home = (k) => by(x => x.cat.home === k), biz = scope !== "pyrex";
   const mine = biz ? home(scope) : [], also = biz ? by(x => x.cat.home !== scope && x.cat.home !== "general" && x.cat.home !== "security" && (x.cat.also || []).includes(scope)) : [];
   const used = new Set([...home("general"), ...home("security"), ...mine, ...also].map(x => x.name));
-  const others = cats.filter(c => !["general", "security", scope].includes(c.key)).map(c => sec(`Belongs to ${c.label}`, home(c.key).filter(x => !used.has(x.name)), false)).join("");
-  return sec("General · every business", home("general")) + sec("Security · every business", home("security")) + (biz ? sec(`${label}: fits best`, mine) + sec(`${label}: also helps, but more than it needs`, also, false) : "") + others;
+  const others = cats.filter(c => !["general", "security", scope].includes(c.key)).map(c => sec(`Belongs to ${c.label}`, home(c.key).filter(x => !used.has(x.name)))).join("");
+  const first = mine.length ? "mine" : "general";   // one group open so the page opens short; the rest are one line each
+  return (biz ? sec(`${label}: fits best`, mine, first === "mine") : "") + sec("General · every business", home("general"), first === "general") + sec("Security · every business", home("security")) + (biz ? sec(`${label}: also helps, but more than it needs`, also) : "") + others;
 }
+// Browse all skills (owner, Dec 9: "cramped… I hate how much I have to keep scrolling"): a side rail picks what to look at (the
+// skills Pyrex can run, the core skills, or one business's library) and the right side shows only that. Set up is there for every business.
+const SKORDER = ["pyrex", "websites", "marketing", "e-commerce", "clipping", "r-d", "job-finder", "hq", "skills-library"];
 $("#browse").addEventListener("click", () => { if (needS("All skills")) return;
-  modal(`All skills (${S.skills.length})`, `<input class="search" id="sfilter" placeholder="Filter skills…" aria-label="Filter skills"><div class="skills-list" id="slist">${S.skills.map(skillCard).join("")}</div>
-    <p><button type="button" class="btn" data-openlib>Open the whole skills library</button> <span class="dim">every approved skill, the inbox, and which business uses which</span></p>
-    <p class="dim">Skills live in <code>.claude/skills/</code>. T0–T1 run straight away; T2 waits for your Approve (in Guarded mode); T3 (send, post, spend, sign up, deploy, delete) is never run by Pyrex.</p>`);
-  $("#sfilter").addEventListener("input", (e) => { const q = e.target.value.toLowerCase(); $("#slist").innerHTML = S.skills.filter(s => (s.label + s.name + s.description).toLowerCase().includes(q)).map(skillCard).join(""); });
-  // the core skills: always installed, but each can be switched off (Claude then never picks it up by itself)
-  const core = document.createElement("section"); core.className = "coresk"; $("#mbody").insertBefore(core, $("#mbody").children[1]);
-  const drawCore = (L) => { core.innerHTML = `<h4>Core skills <span class="dim">always installed in every Pyrex · switch any off</span></h4><div class="corelist">${L.map(c => `<label class="corerow"><span><b>${esc(c.name)}</b><small>${esc(c.description)}</small></span><span class="tog"><input type="checkbox" data-core="${esc(c.name)}" ${c.on ? "checked" : ""}><i></i></span></label>`).join("")}</div>`; };
-  jget("/api/core").then(c => drawCore(c.list || [])).catch(() => {});
-  core.addEventListener("change", async (e) => { const t = e.target; if (!t.dataset.core) return; const r = await jpost("/api/core/toggle", { name: t.dataset.core, on: t.checked }); if (r.ok) drawCore(r.skills); else t.checked = !t.checked; });
-  // the whole skills library: every set here, each one on or off (shelf.mjs); and Add skill
-  const lib = document.createElement("section"); lib.className = "coresk libsk"; core.after(lib);
-  let scope = "pyrex";   // which business the switches below act on: skills are on per business, so the main chat stays lean
-  const drawLib = (L, note) => {
-    const sets = L.sets || [], on = sets.filter(x => x.on).length, pr = L.profile || { add: [], off: [] }, offTodo = (pr.off || []).filter(a => a.state === "todo"), todo = pr.add.filter(a => a.state === "todo").length + offTodo.length;
-    const sc = L.scopes || [], cur = sc.find(x => x.key === scope) || { label: scope };
-    lib.innerHTML = `<h4>Skills library <span class="dim">${sets.length} sets from ${esc(L.source)} · off until you turn them on</span> <button type="button" class="btn yes" data-addskill>Add skill</button></h4>
-      <p class="dim">Skills are turned on for one business at a time. Pick the business first; a skill turned on for Marketing is not loaded in the main chat or anywhere else.</p>
-      <nav class="seg scopes" aria-label="Business">${sc.map(x => `<button type="button" data-scope="${esc(x.key)}" aria-current="${x.key === scope}">${esc(x.label)}${x.count || x.viaRepo ? ` <small>${x.count + x.viaRepo}</small>` : ""}</button>`).join("")}</nav>
-      <p class="dim"><b>${esc(cur.label)}</b>: ${on} turned on here${L.sets.some(x => x.viaRepo) ? `, ${sets.filter(x => x.viaRepo).length} more by its repo's own settings` : ""}. ${esc(pr.note || "")}</p>
-      ${pr.add.length || (pr.off || []).length ? `<p><button type="button" class="btn yes" data-setupscope ${todo ? "" : "disabled"}>${todo ? `Set up ${esc(cur.label)}: ${todo - offTodo.length ? `turn on ${todo - offTodo.length}` : ""}${todo - offTodo.length && offTodo.length ? ", " : ""}${offTodo.length ? `turn off ${offTodo.length}` : ""}` : `${esc(cur.label)} is set up`}</button> <span class="dim">${pr.add.map(a => `${esc(a.set)} (${a.state === "have" ? "on" : a.state === "todo" ? "to do" : "not in your library"})`).join(" · ")}</span></p>
-      ${(pr.off || []).length ? `<p class="dim"><b>To turn off here</b> (more than this business needs; each lives under its own business and can be turned back on): ${pr.off.map(a => `${esc(a.set)} (${a.state === "done" ? "off" : "to do"})`).join(" · ")}. Only on this PC; the repo's settings aren't edited.</p>` : ""}` : ""}
-      ${note ? `<p class="${note.bad ? "fix" : "ok"}">${esc(note.text)}</p>` : ""}
-      <input class="search" id="libfilter" placeholder="Filter the library…" aria-label="Filter the library">
-      <div id="liblist">${libGroups(L, scope, cur.label)}</div>
-      <div class="corelist">${(L.added || []).map(x => `<div class="corerow lib added"><span><b>${esc(x.name)}</b><small>Added from ${esc(x.source || "a link")}: ${esc((x.skills || []).join(", "))}</small></span><button type="button" class="mini" data-libremove="${esc(x.name)}">Remove</button></div>`).join("")}</div>
-      <p class="dim">Turning a set on runs Pyrex's quick check on it first, then copies its skills into the chosen business's folder, where Claude Code finds them when you open a terminal there. The Claude tab on the main page loads none of them. Its hooks and MCP servers are never turned on here. For a deeper check, run the skill-inspector skill in a terminal.</p>`;
-    $("#libfilter").oninput = (e) => { const q = e.target.value.toLowerCase(); lib.querySelectorAll("[data-libname]").forEach(r => { r.hidden = !r.textContent.toLowerCase().includes(q); }); lib.querySelectorAll("details.libgrp").forEach(d => { if (q) d.open = [...d.querySelectorAll("[data-libname]")].some(r => !r.hidden); }); };
+  modal("All skills", `<div class="skb"><nav class="skrail" aria-label="Skills"></nav><section class="skpane" aria-label="Skills list"><p class="dim skbody">Loading…</p></section></div>`);
+  $("#modal").dataset.kind = "skills";
+  const box = $("#mbody .skb"), rail = box.querySelector(".skrail"), pane = box.querySelector(".skpane");
+  let scope = window.__skillScope || "pyrex", page = "lib", L = null, coreList = [], q = "", note = null;
+  window.__skillScope = scope;
+  // which control has focus, so a redraw puts it back (a keyboard user isn't thrown to the top of the window)
+  const keyOf = (el) => !el || !box.contains(el) ? "" : el.id ? "#" + el.id : el.dataset.skpage ? `[data-skpage="${el.dataset.skpage}"]${el.dataset.skscope ? `[data-skscope="${el.dataset.skscope}"]` : ""}` : el.dataset.libset ? `[data-libset="${el.dataset.libset}"]` : el.dataset.core ? `[data-core="${el.dataset.core}"]` : el.dataset.setupscope !== undefined ? "[data-setupscope]" : el.dataset.skselect !== undefined ? "[data-skselect]" : "";
+  const drawRail = () => {
+    const sc = ((L && L.scopes) || []).slice().sort((a, b) => (SKORDER.indexOf(a.key) + 1 || 99) - (SKORDER.indexOf(b.key) + 1 || 99));
+    const item = (pg, sk, label, n, todo) => `<button type="button" class="skitem" data-skpage="${pg}"${sk ? ` data-skscope="${esc(sk)}"` : ""} aria-current="${pg === page && (pg !== "lib" || sk === scope) ? "true" : "false"}"><span>${esc(label)}</span>${todo ? `<i class="todo" title="${todo} more for Set up" aria-label="${todo} more to set up">+${todo}</i>` : ""}<small aria-label="${n} on">${n}</small></button>`;
+    const opts = [["run", "", "Skills you can run"], ["core", "", "Core skills"], ...sc.map(x => ["lib", x.key, x.label + (x.todo ? ` (+${x.todo} to set up)` : "")])];
+    const pick = `<label class="skpick"><span class="sr">Show</span><select data-skselect aria-label="Show">${opts.map(([pg, sk, lb]) => `<option value="${pg}|${esc(sk)}"${pg === page && (pg !== "lib" || sk === scope) ? " selected" : ""}>${esc(lb)}</option>`).join("")}</select></label>`;
+    rail.innerHTML = pick + `<h4>Pyrex</h4>${item("run", "", "Skills you can run", S.skills.length)}${item("core", "", "Core skills", coreList.length)}
+      <h4>Skills library${L ? ` <small>${L.count} sets</small>` : ""}</h4><p class="skhelp">Turned on for one business at a time.</p>${sc.map(x => item("lib", x.key, x.label, x.count + x.viaRepo, x.todo)).join("")}`;
   };
-  const loadLib = (note) => jget("/api/shelf?scope=" + encodeURIComponent(scope)).then(L => drawLib(L, note)).catch(() => { lib.innerHTML = '<p class="dim">The skills library isn\'t here yet.</p>'; });
-  loadLib();
-  lib.addEventListener("change", async (e) => {
-    const t = e.target;
-    if (t.dataset.libmove) { const r = await jpost("/api/shelf/category", { name: t.dataset.libmove, home: t.value }).catch(() => ({ ok: false })); return loadLib({ text: r.ok ? `Moved ${t.dataset.libmove} under ${t.options[t.selectedIndex].text}.` : "That didn't save.", bad: !r.ok }); }
-    if (!t.dataset.libset) return; const name = t.dataset.libset, on = t.checked; t.disabled = true;
-    const row = t.closest(".corerow"); row.classList.add("busy");
+  const head = (title, meta, tools = "") => `<header class="skhead"><div><h3>${esc(title)}</h3><p class="dim">${meta}</p></div><div class="tools"><input class="search" id="sfilter" placeholder="Filter…" aria-label="Filter this list" value="${esc(q)}" autocomplete="off">${tools}</div></header>`;
+  const drawRun = () => { pane.innerHTML = head("Skills you can run", `${S.skills.length} skills. T0–T1 run straight away; T2 waits for your Approve (in Guarded mode); T3 (send, post, spend, sign up, deploy, delete) is never run by Pyrex.`) +
+    `<div class="skbody"><div class="skills-list" id="slist">${S.skills.map(skillCard).join("")}</div><p class="skfoot"><button type="button" class="btn" data-openlib>Open the whole skills library</button> <span class="dim">every approved skill, the inbox, and which business uses which. Skills live in <code>.claude/skills/</code>.</span></p></div>`; };
+  const drawCore = () => { pane.innerHTML = head("Core skills", "Always installed in every Pyrex. Switch any off and Claude never picks it up by itself.") +
+    `<div class="skbody"><div class="corelist">${coreList.map(c => `<label class="corerow"><span><b>${esc(c.name)}</b><small>${esc(c.description)}</small></span><span class="tog"><input type="checkbox" data-core="${esc(c.name)}" ${c.on ? "checked" : ""}><i></i></span></label>`).join("")}</div></div>`; };
+  const drawLib = () => {
+    const sets = L.sets || [], on = sets.filter(x => x.on).length, viaR = sets.filter(x => x.viaRepo).length, pr = L.profile || { add: [], off: [] };
+    const cur = (L.scopes || []).find(x => x.key === scope) || { label: scope }, addTodo = pr.add.filter(a => a.state === "todo"), offAll = pr.off || [], offTodo = offAll.filter(a => a.state === "todo"), todo = addTodo.length + offTodo.length;
+    const mark = (st) => st === "have" ? ["✓", "is on"] : st === "todo" ? ["○", "will be turned on"] : ["–", "is not in your library"];
+    const setup = pr.add.length || offAll.length ? `<section class="setup ${todo ? "todo" : "done"}" aria-label="Set up ${esc(cur.label)}">
+      <div class="setuptop">${todo ? `<button type="button" class="btn yes" data-setupscope>Set up ${esc(cur.label)}</button><span>${[addTodo.length ? `turn on ${addTodo.length}` : "", offTodo.length ? `turn off ${offTodo.length}` : ""].filter(Boolean).join(", ")}. Each one is checked first.</span>` : `<b>✓ ${esc(cur.label)} is set up</b><span class="dim">everything on its list is in place</span><button type="button" class="mini" data-setupscope>Check again</button>`}</div>
+      ${pr.add.length ? `<details class="setupdet"${matchMedia("(max-width: 760px)").matches ? "" : " open"}><summary>What's on its list <small class="dim">${pr.add.length}${addTodo.length ? ` · ${addTodo.length} to do` : ""}</small></summary><ul class="setuplist">${pr.add.map(a => { const [g, t] = mark(a.state); return `<li class="${a.state}" title="${esc((a.why || "") + (a.limits ? " Limits: " + a.limits : ""))}"><span aria-hidden="true">${g}</span> ${esc(a.set)}<span class="sr"> ${t}</span></li>`; }).join("")}</ul></details>` : ""}
+      ${offAll.length ? `<p class="dim"><b>To turn off here</b> (more than this business needs; each can be turned back on): ${offAll.map(a => `${esc(a.set)} (${a.state === "done" ? "off" : "to do"})`).join(" · ")}. Only on this PC; the repo's settings aren't edited.</p>` : ""}</section>` : "";
+    pane.innerHTML = head(cur.label, `${on} turned on here${viaR ? `, ${viaR} more by its repo's own settings` : ""}. ${esc(pr.note || "")}`, `<button type="button" class="btn yes" data-addskill>Add skill</button>`) +
+      `<div class="skbody">${note ? `<div class="${note.bad ? "fix" : "ok"}" role="status"><p>${esc(note.text)}</p>${(note.held || []).length ? `<p class="heldrow"><b>Held by the check:</b> ${note.held.map(n => `<button type="button" class="mini" data-readcheck="${esc(n)}">Read the check: ${esc(n)}</button>`).join(" ")} <span class="dim">Nothing is turned on until you read what it found and press Turn it on anyway.</span></p>` : ""}</div>` : ""}${setup}<div id="liblist">${libGroups(L, scope, cur.label)}</div>
+      ${(L.added || []).length ? `<h4 class="skadded">Added from a link</h4><div class="corelist">${L.added.map(x => `<div class="corerow lib added"><span><b>${esc(x.name)}</b><small>Added from ${esc(x.source || "a link")}: ${esc((x.skills || []).join(", "))}</small></span><button type="button" class="mini" data-libremove="${esc(x.name)}">Remove</button></div>`).join("")}</div>` : ""}
+      <details class="skhow"><summary>How turning a set on works</summary><p class="dim">Turning a set on runs Pyrex's quick check on it first, then copies its skills into the chosen business's folder, where Claude Code finds them when you open a terminal there. The Claude tab on the main page loads none of them. Its hooks and MCP servers are never turned on here. For a deeper check, run the skill-inspector skill in a terminal.</p></details></div>`;
+  };
+  const applyFilter = () => {
+    const t = q.trim().toLowerCase();
+    pane.querySelectorAll("[data-libname], .corerow:not([data-libname]), .skill").forEach(r => { r.hidden = !!t && !r.textContent.toLowerCase().includes(t); });
+    pane.querySelectorAll("details.libgrp").forEach(d => { const hit = [...d.querySelectorAll("[data-libname]")].some(r => !r.hidden); d.hidden = !!t && !hit; if (t) d.open = hit; });
+  };
+  const draw = () => {
+    const k = keyOf(document.activeElement), top = pane.scrollTop;
+    drawRail();
+    if (page === "run") drawRun(); else if (page === "core") drawCore(); else if (L) drawLib(); else pane.innerHTML = '<p class="dim skbody">The skills library isn\'t here yet.</p>';
+    applyFilter(); pane.scrollTop = top;
+    const f = k && box.querySelector(k); if (f) { f.focus({ preventScroll: true }); if (f.id === "sfilter") f.setSelectionRange(q.length, q.length); }
+  };
+  const loadLib = async (n) => { try { L = await jget("/api/shelf?scope=" + encodeURIComponent(scope)); note = n || null; } catch { L = null; } draw(); note = null; };
+  Promise.all([jget("/api/core").then(c => { coreList = c.list || []; }).catch(() => {}), loadLib()]);
+  // turn a set on or off; a set the check holds shows what it found and waits for the owner's press (the library's reviews list each one's limits)
+  const setSet = async (name, on) => {
     let r = await jpost("/api/shelf/set", { name, on, scope }).catch(() => ({ ok: false, error: "The bridge didn't answer." }));
     if (r.needsOverride) {
-      const yes = await askForm(`Check before turning on ${name}`, `<p class="fix">${esc(r.scan.summary)}</p><ul>${r.scan.high.map(h => `<li><b>${esc(h.file)}</b>: ${esc(h.why)}</li>`).join("")}</ul><p>Turn it on only if you've read these and trust it.</p>`, "Turn it on anyway");
+      const lim = ((L && L.profile && L.profile.add) || []).find(a => a.set === name);
+      const yes = await askForm(`Check before turning on ${name}`, `<p class="fix">${esc(r.scan.summary)}</p><ul>${r.scan.high.map(h => `<li><b>${esc(h.file)}</b>: ${esc(h.why)}</li>`).join("")}</ul>${lim && lim.limits ? `<p><b>Limits from the library's review:</b> ${esc(lim.limits)}</p>` : ""}<p>Turn it on only if you've read these and trust it.</p>`, "Turn it on anyway");
       if (yes !== null) r = await jpost("/api/shelf/set", { name, on: true, override: true, scope }); else r = { ok: false, error: "Left off." };
     }
-    loadLib({ text: r.ok ? (r.note || "Done.") : r.error, bad: !r.ok });
+    return loadLib({ text: r.ok ? (r.note || "Done.") : r.error, bad: !r.ok });
+  };
+  const go = (pg, sk) => { page = pg; q = ""; pane.scrollTop = 0; if (pg === "lib" && sk !== scope) { scope = sk; window.__skillScope = scope; L = null; draw(); return loadLib(); } draw(); };
+  box.addEventListener("input", (e) => { if (e.target.id !== "sfilter") return; q = e.target.value; if (q.trim()) applyFilter(); else draw(); });
+  box.addEventListener("change", async (e) => {
+    const t = e.target;
+    if (t.dataset.skselect !== undefined) { const [pg, sk] = t.value.split("|"); return go(pg, sk); }
+    if (t.dataset.core) { const r = await jpost("/api/core/toggle", { name: t.dataset.core, on: t.checked }).catch(() => ({ ok: false })); if (r.ok) coreList = r.skills; else t.checked = !t.checked; return draw(); }
+    if (t.dataset.libmove) { const r = await jpost("/api/shelf/category", { name: t.dataset.libmove, home: t.value }).catch(() => ({ ok: false })); return loadLib({ text: r.ok ? `Moved ${t.dataset.libmove} under ${t.options[t.selectedIndex].text}.` : "That didn't save.", bad: !r.ok }); }
+    if (!t.dataset.libset) return; t.disabled = true; t.closest(".corerow").classList.add("busy");
+    return setSet(t.dataset.libset, t.checked);
   });
-  lib.addEventListener("click", async (e) => {
+  box.addEventListener("click", async (e) => {
     const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.scope) { scope = b.dataset.scope; window.__skillScope = scope; return loadLib(); }
-    if (b.dataset.setupscope !== undefined) { b.disabled = true; b.textContent = "Checking and turning on…"; const r = await jpost("/api/shelf/profile", { scope }).catch(() => ({ ok: false, error: "The bridge didn't answer." })); return loadLib({ text: r.ok ? `${r.note}${(r.held || []).length ? " Held: " + r.held.map(h => h.set).join(", ") + " (turn each on yourself after reading its check)." : ""}${(r.missing || []).length ? " Not turned on: " + r.missing.map(h => h.set + " (" + h.why + ")").join("; ") : ""}` : r.error, bad: !r.ok }); }
+    if (b.dataset.skpage) return go(b.dataset.skpage, b.dataset.skscope);
+    if (b.dataset.setupscope !== undefined) { b.disabled = true; b.textContent = "Checking and turning on…"; const r = await jpost("/api/shelf/profile", { scope }).catch(() => ({ ok: false, error: "The bridge didn't answer." })); return loadLib({ text: r.ok ? `${r.note}${(r.missing || []).length ? " Not turned on: " + r.missing.map(h => h.set + " (" + h.why + ")").join("; ") : ""}` : r.error, bad: !r.ok, held: r.ok ? (r.held || []).map(h => h.set) : [] }); }
+    if (b.dataset.readcheck) { b.disabled = true; return setSet(b.dataset.readcheck, true); }
     if (b.dataset.libremove) { await jpost("/api/shelf/remove", { name: b.dataset.libremove, scope }); return loadLib({ text: "Removed." }); }
     if (b.dataset.addskill !== undefined) addSkill();
   });
 });
 // Add skill: from a link (Pyrex downloads and checks it first) or described in words (typed or spoken)
 async function addSkill() {
-  modal("Add skill", `<div class="addskill"><nav class="seg"><button type="button" data-as="link" aria-current="true">From a link</button><button type="button" data-as="say">Describe it</button></nav>
+  modal("Add skill", `<div class="addskill"><p><button type="button" class="mini" data-backskills>← All skills</button></p><nav class="seg"><button type="button" data-as="link" aria-current="true">From a link</button><button type="button" data-as="say">Describe it</button></nav>
     <section data-asp="link"><p>Paste a link to a GitHub repo with skills in it (or a folder in one). Pyrex downloads it to a side folder, checks every file, and shows you what it found. Nothing is turned on until you press Add.</p>
       <div class="srow"><input id="aslink" class="search" placeholder="https://github.com/someone/their-skills" spellcheck="false"><button type="button" class="btn yes" data-ascheck>Check it</button></div><div id="asres"></div></section>
     <section data-asp="say" hidden><p>Say or type what the skill should do, when you'd use it, and what it should give you. Pyrex writes it as a safe skill (it can read and research, and writes only to its notes) and shows it to you first.</p>
@@ -516,6 +547,7 @@ async function addSkill() {
   let pending = null;
   $("#mbody").onclick = async (e) => {
     const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.backskills !== undefined) { $("#mbody").onclick = null; $("#browse").click(); return; }
     if (b.dataset.as) { document.querySelectorAll("[data-as]").forEach(x => x.setAttribute("aria-current", String(x === b))); document.querySelectorAll("[data-asp]").forEach(x => { x.hidden = x.dataset.asp !== b.dataset.as; }); return; }
     if (b.dataset.ascheck !== undefined) {
       const out = $("#asres"); out.innerHTML = '<p class="dim">Downloading and checking…</p>'; b.disabled = true;

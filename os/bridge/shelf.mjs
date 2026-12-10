@@ -18,6 +18,7 @@ import { ROOT, OS_DIR, VAULT, REPOS, isStarter, repoDir } from "./config.mjs";
 import { keysFile } from "./keys.mjs";
 import { scanSkill } from "./skillscan.mjs";
 import { categorize, catLabel, CATS } from "./skillcat.mjs";
+import { profileWithDefaults } from "./skilldefault.mjs";
 
 const STATE = path.join(VAULT, "skill-shelf.json");
 // Where a scope's skills go (Dec 8): "pyrex" is this repo (the main scope); a business key is its folder in the workspace.
@@ -28,6 +29,8 @@ const dirsFor = (cfg, scope) => ({ skills: path.join(scopeRoot(cfg, scope), ".cl
 const okScope = (scope) => scope === "pyrex" || REPOS.includes(scope);
 const PROFILES = path.join(ROOT, "data", "skill-profiles.json");
 const profiles = () => readJSON(PROFILES, { scopes: {} }).scopes || {};
+// every business has a profile: its hand-written list in data/skill-profiles.json, plus the library's standing rules (skilldefault.mjs)
+const profileFor = (scope, names) => profileWithDefaults(scope, profiles()[scope], names);
 // the legacy buckets (st.on, st.added) are the main scope; every other scope has its own in st.scopes[scope]
 const bucket = (st, scope) => { if (scope === "pyrex") { st.on = st.on || {}; st.added = st.added || {}; return { on: st.on, added: st.added }; } st.scopes = st.scopes || {}; const b = st.scopes[scope] = st.scopes[scope] || {}; b.on = b.on || {}; b.added = b.added || {}; return b; };
 // sets a business repo already turns on in its own settings (Claude Code loads them there; Pyrex doesn't copy them again)
@@ -99,10 +102,16 @@ export function shelf(cfg, scope = "pyrex") {
     cat: (() => { const c = categorize(p.name, p.description || (N[p.name] || {}).what); return { ...c, label: catLabel(c.home) }; })(), offLocal: off.has(p.name), on: !!B.on[p.name], viaRepo: via.has(p.name), usedIn: where(p.name), skills: B.on[p.name] ? B.on[p.name].skills : [], scan: B.on[p.name] ? B.on[p.name].scan : null }));
   const added = Object.entries(B.added || {}).map(([name, a]) => { const c = categorize(name, (a.skills || []).join(" ")); return { name, source: a.source, skills: a.skills, scan: a.scan, on: true, added: true, cat: { ...c, label: catLabel(c.home) } }; });
   const P = profiles(), labels = Object.fromEntries(Object.entries(P).map(([k, v]) => [k, v.label]));
-  const scopes = ["pyrex", ...REPOS].map(k => ({ key: k, label: labels[k] || (k === "pyrex" ? "Main (Pyrex)" : k), count: Object.keys(bucket(st, k).on).length + Object.keys(bucket(st, k).added).length, viaRepo: viaRepo(cfg, k).length }));
-  const prof = P[scope] || { note: "", add: [] }, have = new Set(sets.filter(x => x.on || x.viaRepo || x.core).map(x => x.name));
+  const names = new Set(sets.map(x => x.name));
+  // a set whose skills are all in the business's .claude/skills already (its own, or put there by hand) counts as on: turning it on would change nothing
+  const hereIn = (k, name) => { const pl = (m.plugins || []).find(x => x.name === name); if (!pl || typeof pl.source !== "string") return false; const f = fetchSet(cfg, pl); if (!f.ok) return false; const sk = skillsIn(f.dir); return sk.length > 0 && sk.every(x => fs.existsSync(path.join(dirsFor(cfg, k).skills, x.name))); };
+  // what Set up would still do in each business, so the picker can show which ones need it
+  const todoIn = (k) => { const b = bucket(st, k), vr = new Set(viaRepo(cfg, k)), pr = profileFor(k, names), has = (n) => !!b.on[n] || vr.has(n) || core.has(CORE_ALIAS[n] || n) || hereIn(k, n);
+    return pr.add.filter(a => !has(a.set)).length + pr.off.filter(a => !!b.on[a.set] || vr.has(a.set)).length; };
+  const scopes = ["pyrex", ...REPOS].map(k => ({ key: k, label: labels[k] || (k === "pyrex" ? "Main (Pyrex)" : k), count: Object.keys(bucket(st, k).on).length + Object.keys(bucket(st, k).added).length, viaRepo: viaRepo(cfg, k).length, todo: todoIn(k) }));
+  const prof = profileFor(scope, names), have = new Set(sets.filter(x => x.on || x.viaRepo || x.core).map(x => x.name));
   const onNow = new Set(sets.filter(x => x.on || x.viaRepo).map(x => x.name));
-  const profile = { note: prof.note || "", add: (prof.add || []).map(a => ({ ...a, state: have.has(a.set) ? "have" : sets.some(x => x.name === a.set) ? "todo" : "missing" })),
+  const profile = { note: prof.note || "", add: (prof.add || []).map(a => ({ ...a, state: have.has(a.set) || hereIn(scope, a.set) ? "have" : sets.some(x => x.name === a.set) ? "todo" : "missing" })),
     off: (prof.off || []).map(a => ({ ...a, state: onNow.has(a.set) ? "todo" : "done" })) };
   return { source: isStarter() ? "bundled" : "your skills library", count: sets.length, sets, added, dir: libraryDir(cfg), scope, scopes, profile, categories: CATS.map(([key, label]) => ({ key, label })) };
 }
@@ -211,9 +220,12 @@ export function removeAdded(cfg, name, scope = "pyrex") { if (!okScope(scope)) r
 // checked first like any other; a "hold" is skipped and reported, never forced.
 export function applyProfile(cfg, scope) {
   if (!okScope(scope)) return { ok: false, error: "That isn't one of your businesses." };
-  const P = profiles()[scope]; if (!P || !((P.add || []).length || (P.off || []).length)) return { ok: true, done: [], held: [], missing: [], note: scope === "pyrex" ? "The main scope stays lean on purpose: nothing to add." : "Nothing to add: its repo already turns on what it needs." };
+  const P = profileFor(scope, new Set((marketplace(cfg).plugins || []).map(p => p.name).filter(n => NAME.test(n || ""))));
+  if (!((P.add || []).length || (P.off || []).length)) return { ok: true, done: [], held: [], missing: [], note: "Nothing to add: the library holds none of what this business's rules list." };
   const done = [], held = [], missing = [], had = [];
+  const inPlace = new Set(shelf(cfg, scope).profile.add.filter(a => a.state === "have").map(a => a.set));
   for (const a of P.add || []) {
+    if (inPlace.has(a.set)) { had.push(a.set); continue; }   // already on (a core skill, this business's own settings, or turned on here before)
     const r = setOn(cfg, a.set, true, false, scope);
     if (r.ok && /already on/.test(r.note || "")) had.push(a.set);
     else if (r.ok) done.push(a.set);
