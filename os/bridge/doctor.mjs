@@ -51,6 +51,14 @@ export async function doctor(cfg, { bridgeUp = true } = {}) {
     !fs.existsSync(ws) ? `workspace folder missing (${ws})` : `${present.length} of ${REPOS.length} cloned` + (absent.length ? `; missing: ${absent.join(", ")}` : ""),
     !fs.existsSync(ws) || absent.length ? "Run Install Pyrex and say yes to cloning the repos (or: pyrex config workspace=<folder holding them>)." : "");
 
+  // every business repo checks the shared skills library (owner rule, Nov 16): the session-start hook file and the CLAUDE.md section
+  const libFor = present.filter(k => k !== "skills-library");   // the library itself has nothing to check
+  const noLib = libFor.filter(k => { const d = repoDir(cfg, k); let md = ""; try { md = fs.readFileSync(path.join(d, "CLAUDE.md"), "utf8"); } catch {}
+    return !fs.existsSync(path.join(d, ".claude", "library-check.md")) || !/skills[- ]library/i.test(md); });
+  if (libFor.length) add("Skills library in each business", noLib.length ? "warn" : "ok",
+    noLib.length ? `not connected to the skills library: ${noLib.join(", ")}` : `all ${libFor.length} cloned repos check it at session start`,
+    noLib.length ? "Copy .claude/library-check.md and the Skills library section of CLAUDE.md from the library's templates/new-project/ into that repo (or ask Claude to connect it)." : "");
+
   let skills = 0; try { skills = fs.readdirSync(path.join(ROOT, ".claude", "skills")).filter(n => fs.existsSync(path.join(ROOT, ".claude", "skills", n, "SKILL.md"))).length; } catch {}
   add("Skills", skills ? "ok" : "bad", `${skills} in .claude/skills`, skills ? "" : "The skills folder didn't arrive. In the Pyrex folder run: git pull (or re-run Install Pyrex and connect the folder to GitHub).");
 

@@ -10,3 +10,6 @@ pyrex-pinned: false
 # File notes
 
 For each new file in `vault/raw/` (not listed in `vault/wiki/_ingested.md`): read it, then add what's worth keeping to the right page in `vault/wiki/` (one page per topic or project, linked with [[wiki links]] so Amaterasu shows the connections). Add the file to `_ingested.md`. Never delete anything in `raw/`. Write only inside `vault/`.
+
+
+Keep it honest: no source, no number (a figure or date goes in only if you can link the raw file it came from); say whether a claim is "from <file>" or your own conclusion; label thin evidence as an early signal; and when something changes, mark the old claim "outdated <date>" instead of deleting it.

@@ -1,5 +1,5 @@
 // Bumped whenever the HUD and the bridge change together; the HUD compares it with its own and offers a restart.
-export const BUILD = "2026-12-08.1";
+export const BUILD = "2026-12-09.8";
 // THE BRIDGE: one brain for every front door. The HUD (browser app) and the pyrex CLI both talk
 // to it; it routes each request (router.mjs), runs skills (jobs.mjs), opens terminals, speaks and
 // listens (voice.mjs), and writes a receipt of every request into the vault.
@@ -28,7 +28,10 @@ import { ensureCore, coreList, setCore } from "./core.mjs";
 import { updateStatus, checkUpdate, applyUpdate } from "./update.mjs";
 import { phoneStatus, phoneConnect, phoneStop } from "./phone.mjs";
 import { qrSvg } from "./qr.mjs";
-import { shelf, setOn, addFromLink, confirmAdd, removeAdded } from "./shelf.mjs";
+import { shelf, setOn, addFromLink, confirmAdd, removeAdded, applyProfile } from "./shelf.mjs";
+import { pick as skillPick } from "./skillpick.mjs";
+import { searchKnowledge } from "./knowledge.mjs";
+import { moveSkill } from "./skillcat.mjs";
 import * as studio from "./studio.mjs";
 import { capture, browserPath, pointAt } from "./shot.mjs";
 import { keysStatus, setKey } from "./keys.mjs";
@@ -305,11 +308,20 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/learn/create" && req.method === "POST") { const b = await json(req); const r = learn.create(b.skill || {}, b.id); if (r.ok) receipt({ kind: "skill-learned", name: r.name, via: "hud button" }); return send(res, r.ok ? 200 : 400, r); }
     if (p === "/api/learn/dismiss" && req.method === "POST") { const b = await json(req); return send(res, 200, learn.dismiss(b.id)); }
     // ---------- the skill shelf: the whole skills library, each set on or off; Add skill (shelf.mjs) ----------
-    if (p === "/api/shelf" && req.method === "GET") return send(res, 200, shelf(cfg));
-    if (p === "/api/shelf/set" && req.method === "POST") { const b = await json(req); const r = setOn(cfg, String(b.name || ""), b.on !== false, b.override === true); if (r.ok) { receipt({ kind: "skill-set", name: b.name, on: b.on !== false, via: "hud button" }); invalidate(); } return send(res, r.ok || r.needsOverride ? 200 : 400, r); }
+    if (p === "/api/shelf" && req.method === "GET") return send(res, 200, shelf(cfg, String(url.searchParams.get("scope") || "pyrex")));
+    if (p === "/api/shelf/set" && req.method === "POST") { const b = await json(req); const r = setOn(cfg, String(b.name || ""), b.on !== false, b.override === true, String(b.scope || "pyrex")); if (r.ok) { receipt({ kind: "skill-set", name: b.name, on: b.on !== false, scope: String(b.scope || "pyrex"), via: "hud button" }); invalidate(); } return send(res, r.ok || r.needsOverride ? 200 : 400, r); }
+    if (p === "/api/knowledge" && req.method === "GET") { const biz = String(url.searchParams.get("biz") || ""); if (!knownRepo(biz) || biz === "job-finder") return send(res, 400, { ok: false, error: "Pick one of the businesses first." }); return send(res, 200, searchKnowledge(cfg, biz, String(url.searchParams.get("q") || "").slice(0, 300), Math.min(20, Number(url.searchParams.get("n")) || 8))); }
+    if (p === "/api/shelf/auto" && req.method === "POST") {   // the Forge talk bar: "turn on the skills that help this business"
+      const b = await json(req), biz = String(b.biz || ""); if (!knownRepo(biz) || biz === "job-finder") return send(res, 400, { ok: false, error: "Pick one of the businesses first." });
+      const r = skillPick(cfg, biz, String(b.text || "").slice(0, 600));
+      for (const e of r.enabled) receipt({ kind: "skill-set", name: e.name, on: true, scope: biz, via: "talk bar (library set, clean check)" });
+      if (r.enabled.length) invalidate();
+      return send(res, 200, r); }
+    if (p === "/api/shelf/category" && req.method === "POST") { const b = await json(req); const r = moveSkill(String(b.name || ""), String(b.home ?? "")); if (r.ok) receipt({ kind: "skill-moved", name: String(b.name), home: r.home, via: "hud button" }); return send(res, r.ok ? 200 : 400, r); }
     if (p === "/api/shelf/link" && req.method === "POST") { const b = await json(req); return send(res, 200, addFromLink(b.url)); }
-    if (p === "/api/shelf/link/confirm" && req.method === "POST") { const b = await json(req); const r = confirmAdd(b.token, b.override === true); if (r.ok) { receipt({ kind: "skill-added", skills: r.skills, via: "hud button" }); invalidate(); } return send(res, 200, r); }
-    if (p === "/api/shelf/remove" && req.method === "POST") { const b = await json(req); const r = removeAdded(String(b.name || "")); if (r.ok) invalidate(); return send(res, 200, r); }
+    if (p === "/api/shelf/link/confirm" && req.method === "POST") { const b = await json(req); const r = confirmAdd(cfg, b.token, b.override === true, String(b.scope || "pyrex")); if (r.ok) { receipt({ kind: "skill-added", skills: r.skills, scope: String(b.scope || "pyrex"), via: "hud button" }); invalidate(); } return send(res, 200, r); }
+    if (p === "/api/shelf/remove" && req.method === "POST") { const b = await json(req); const r = removeAdded(cfg, String(b.name || ""), String(b.scope || "pyrex")); if (r.ok) invalidate(); return send(res, 200, r); }
+    if (p === "/api/shelf/profile" && req.method === "POST") { const b = await json(req); const r = applyProfile(cfg, String(b.scope || "")); if (r.ok) { receipt({ kind: "skill-profile", scope: String(b.scope), on: r.done, via: "hud button" }); invalidate(); } return send(res, r.ok ? 200 : 400, r); }
     if (p === "/api/skills/describe" && req.method === "POST") { const b = await json(req); return send(res, 200, await learn.describe(cfg, b.text)); }
     // ---------- core skills: always installed (core.mjs) ----------
     // ---------- Pyrex on your phone (phone.mjs): set up from Settings → Phone, at the PC ----------

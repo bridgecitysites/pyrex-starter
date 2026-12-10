@@ -9,6 +9,7 @@
 //   Make:   a Pyrex skill (the existing describe flow), a library skill or a mod (a brief for a Claude Code session in the Forge).
 // Nothing here installs or approves anything. The owner's choices (send to the library inbox, not for us, wake a parked
 // skill) are signed with the bridge's token, so a skill run that writes into the vault can't forge one.
+import { categorize, catLabel } from "./skillcat.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -160,7 +161,7 @@ export function searchShelf(cfg, q, { status = "", biz = "", stage = "", limit =
   if (!T.w.length) out = list.map(e => ({ ...e, score: 0 }));
   else out = rank(T, list, e => [e.name, e.what, `${e.kind} ${e.projects} ${e.verdict} ${e.biz || ""} ${e.stage || ""} ${e.wake || ""}`]).map(x => ({ ...x.e, score: x.score }));
   out.sort((a, b) => b.score - a.score || STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.name.localeCompare(b.name));
-  return { q: clean(q, 160), words: T.w, total: out.length, items: out.slice(0, limit), counts: S.counts, parkedByBiz: S.parkedByBiz, missing: S.missing, updated: S.updated, source: S.source };
+  return { q: clean(q, 160), words: T.w, total: out.length, items: out.slice(0, limit).map(tag), counts: S.counts, parkedByBiz: S.parkedByBiz, missing: S.missing, updated: S.updated, source: S.source };
 }
 
 // ---------- out there, in seconds: four places with open search ----------
@@ -175,6 +176,8 @@ export const DEEP = [
   ["X", "searched through the web (X needs a sign-in)"], ["Reddit", "r/ClaudeAI, r/ClaudeCode, r/mcp"], ["Hacker News", "launches and discussion"], ["YouTube", "walkthroughs"],
   ["Tessl, Claude Marketplaces, NVIDIA's verified skills", "curated directories"], ["Awesome lists", "ComposioHQ, VoltAgent, travisvn"], ["SkillsMP, ClawHub", "discovery only, nothing checked"],
 ];
+// every skill gets a home by its words (skillcat.mjs): General, Security or a business, so lists are never one long heap
+const tag = (x) => { const c = categorize(String(x.name || "").split("/").pop().toLowerCase().replace(/[^a-z0-9-]+/g, "-"), `${x.what || ""} ${x.kind || ""}`); return { ...x, cat: { home: c.home, label: catLabel(c.home), also: c.also } }; };
 const UA = "Pyrex-Lantern/1 (local skill search)";
 async function getJSON(url, ms = 8000) {
   const r = await fetch(url, { headers: { "user-agent": UA, accept: "application/json" }, signal: AbortSignal.timeout(ms) });
@@ -245,7 +248,7 @@ export async function searchWeb(cfg, q) {
   const sources = SOURCES.map((s, i) => {
     const r = settled[i];
     if (r.status !== "fulfilled") return { ...s, ok: false, error: `Couldn't reach ${s.name}: ${clean(r.reason && r.reason.message, 120) || "no answer"}`, items: [] };
-    return { ...s, ok: true, items: r.value.filter(x => x.url).map(x => ({ ...x, inLibrary: byUrl.get(normUrl(x.url)) || byKey.get(norm(x.name.split("/").pop())) || "" })) };
+    return { ...s, ok: true, items: r.value.filter(x => x.url).map(x => ({ ...tag(x), inLibrary: byUrl.get(normUrl(x.url)) || byKey.get(norm(x.name.split("/").pop())) || "" })) };
   });
   const data = { ok: true, q: clean(q, 160), words: T.w, at: new Date().toISOString(), sources };
   webCache.set(ck, { t: Date.now(), data }); if (webCache.size > 60) webCache.delete(webCache.keys().next().value);
@@ -276,7 +279,7 @@ const TRUST = new Set(["reviewed", "audited", "listed", "unchecked"]);
 function readHunt(file) {
   let j = null; try { j = JSON.parse(fs.readFileSync(file, "utf8")); } catch { return null; }
   if (!j || typeof j !== "object") return null;
-  const leads = (Array.isArray(j.leads) ? j.leads : []).slice(0, 20).map(l => ({
+  const leads = (Array.isArray(j.leads) ? j.leads : []).slice(0, 20).map(l => tag({
     name: clean(l.name, 100), url: httpUrl(l.url), kind: clean(l.kind, 20), source: clean(l.source, 60), what: clean(l.what, 300), fit: clean(l.fit, 300),
     signals: clean(l.signals, 200), trust: TRUST.has(String(l.trust)) ? String(l.trust) : "unchecked", inLibrary: clean(l.in_library, 20) === "no" ? "" : clean(l.in_library, 20),
     cost: clean(l.cost, 60), flags: clean(l.flags, 300) })).filter(l => l.name);

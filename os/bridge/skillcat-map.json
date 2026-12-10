@@ -1,0 +1,28 @@
+{
+  "about": "Where each library set belongs (owner, Dec 9): home = general | security | a business key; also = other businesses it helps but is more than they need. Pyrex sorts any new skill (the library, an Add skill, the Lantern) by its words; this list is the owner's own answer for the ones already known, and the Move button on a set overrides it (vault/skill-categories.json). Written from the library's descriptions and reviews.",
+  "sets": {
+    "librarian": { "home": "general" }, "caveman": { "home": "general" }, "i-have-adhd": { "home": "general" }, "humanizer": { "home": "general" },
+    "exec-team": { "home": "general" }, "ponytail": { "home": "general" }, "context7": { "home": "general" }, "grilling": { "home": "general" },
+    "skillspector": { "home": "security" }, "claude-security": { "home": "security" },
+    "playwright": { "home": "websites", "also": ["e-commerce"] }, "design": { "home": "websites", "also": ["marketing"] }, "impeccable": { "home": "websites" },
+    "emil-design-skills": { "home": "websites" }, "taste-skill": { "home": "websites" }, "stitch-design": { "home": "websites" }, "stitch-utilities": { "home": "websites" },
+    "unslop-ui": { "home": "websites" }, "webdesign-agency-skills": { "home": "websites", "also": ["marketing"] }, "web-interface-guidelines": { "home": "websites" },
+    "website-rebuilder": { "home": "websites" }, "salon-website": { "home": "websites" }, "frontend-design": { "home": "websites" }, "gsap-skills": { "home": "websites" },
+    "a11y-tests": { "home": "websites" }, "userinterface-wiki": { "home": "websites" }, "hyperframes": { "home": "websites", "also": ["clipping", "marketing"] },
+    "searchos": { "home": "websites", "also": ["e-commerce", "marketing"] },
+    "boring-marketing-agency": { "home": "marketing", "also": ["websites"] }, "samdabs-marketing": { "home": "marketing", "also": ["websites"] },
+    "marketing": { "home": "marketing", "also": ["websites", "e-commerce"] }, "marketing-skills": { "home": "marketing", "also": ["websites", "e-commerce"] },
+    "marketing-audit-skills": { "home": "marketing", "also": ["websites"] }, "small-business": { "home": "marketing", "also": ["websites", "e-commerce"] },
+    "reverse-engineering-marketing": { "home": "marketing", "also": ["websites", "r-d"] }, "founder": { "home": "r-d", "also": ["websites", "marketing"] },
+    "ad-campaign-director": { "home": "marketing" }, "rebeccarae-marketing": { "home": "marketing" }, "adkit-ads-strategy": { "home": "marketing", "also": ["e-commerce"] },
+    "ad-maker": { "home": "marketing", "also": ["clipping", "e-commerce"] }, "motion-creative-strategy": { "home": "marketing", "also": ["e-commerce"] },
+    "kelpi-meta-ads": { "home": "marketing", "also": ["e-commerce"] }, "adswipe-creative-strategy": { "home": "marketing", "also": ["e-commerce"] },
+    "ugc-ad-studio": { "home": "marketing", "also": ["e-commerce"] }, "ad-remixer": { "home": "marketing", "also": ["e-commerce"] }, "vsl-script": { "home": "marketing" },
+    "chappie": { "home": "e-commerce", "also": ["marketing"] }, "competitor-watch": { "home": "r-d", "also": ["e-commerce", "marketing"] },
+    "last30days": { "home": "r-d", "also": ["marketing", "clipping", "e-commerce"] }, "rnd": { "home": "r-d" },
+    "dsers-dropshipping": { "home": "e-commerce" }, "shopify-theme-audit": { "home": "e-commerce" }, "insightfulpipe-store-skills": { "home": "e-commerce" },
+    "shopchief-picks": { "home": "e-commerce" }, "ecommerce-scraper-skills": { "home": "e-commerce", "also": ["r-d"] }, "onmodel": { "home": "e-commerce" },
+    "social-media-image-sizes": { "home": "e-commerce", "also": ["marketing", "clipping"] },
+    "clip-forge": { "home": "clipping" }
+  }
+}

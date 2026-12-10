@@ -38,7 +38,8 @@ body.intro .chips, body.intro .mask, body.intro .mtop, body.intro .dots { opacit
 
 /* page dots, just above the type bar */
 .dots { position: fixed; z-index: 24; left: 0; right: 0; bottom: calc(var(--bar) + .55rem); display: flex; justify-content: center; align-items: center; gap: .5rem; }
-.dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 4px; background: rgba(160,200,235,.35); transition: width .3s, background .3s; }
+.dots button { position: relative; width: 7px; height: 7px; padding: 0; border: 0; border-radius: 4px; background: rgba(160,200,235,.35); transition: width .3s, background .3s; }
+.dots button::after { content: ""; position: absolute; inset: -19px -4px; }   /* the dot stays 7px; the touch target is 44px tall (impeccable's audit: targets under 24px fail) */
 .dots button[aria-current="true"] { width: 22px; background: var(--ember-t); box-shadow: 0 0 8px var(--ember-t); }
 .swipehint { position: absolute; right: 1.1rem; font: .68rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); transition: opacity .6s; }
 .swipehint.gone { opacity: 0; }

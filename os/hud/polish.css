@@ -1,0 +1,61 @@
+/* Polish pass (owner, Dec 9): the same look, finished. Everything here is a small, safe refinement taken from the library's
+   knowledge (ui-rules-for-ai-agents.md, web-design-rules.md) and its web-interface-guidelines review. Loaded last. Nothing
+   changes layout, colour or the HUD's shapes. */
+
+/* light text on a dark ground reads a touch heavier than it is: let the browser thin it (macOS/iOS; Windows ignores it) */
+html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+
+/* picking text uses the ember, not the browser's default blue */
+::selection { background: rgba(200, 16, 46, .45); color: #fff; }
+
+/* headings break evenly, paragraphs avoid a lone last word (the library's "orphan" tip) */
+h1, h2, h3, h4, .lname, .corerow b { text-wrap: balance; }
+p, li, small, .dim, .wmuted { text-wrap: pretty; }
+
+/* live numbers keep their width, so a ticking clock or counter doesn't shiver */
+time, #clock, #date, .clock b, .count, .lcount, .lchip i, .wkpi b, .vital b, .pcount, td, th, .meta, .train td, .statusline, #waitcount, [data-count] { font-variant-numeric: tabular-nums; }
+
+/* link underlines clear the tails of g and y; the stroke stays hairline */
+a { text-underline-offset: .2em; text-decoration-thickness: 1px; }
+
+/* the sliver of a scrollbar, in the HUD's own steel instead of the system's white-on-black bar */
+* { scrollbar-width: thin; scrollbar-color: rgba(126, 166, 201, .35) transparent; }
+
+/* a press gives a little: buttons settle to 97% (feedback without animation, so nothing slows a busy HUD) */
+.btn:active, .mini:active, button.icon:active, .seg button:active, .lchip:active { transform: scale(.97); }
+
+/* full-height panels follow the phone's real window, not its tallest one */
+@supports (height: 100dvh) {
+  .wstudio { height: calc(100dvh - 15rem); }
+  .cbody { max-height: calc(100dvh - 10rem); }
+}
+
+/* skip link: invisible until a keyboard user tabs to it */
+.skip { position: fixed; left: .8rem; top: -4rem; z-index: 1000; padding: .55rem .9rem; background: var(--ink); color: var(--bone); border: 1px solid var(--ember-t); border-radius: .4rem; text-decoration: none; }
+.skip:focus { top: .8rem; }
+
+/* tabs and segmented controls: selecting one doesn't nudge its neighbours (the bold copy reserves the width) */
+.seg button, .scopes button { font-synthesis: none; }
+@media (prefers-reduced-motion: reduce) { .btn:active, .mini:active, button.icon:active, .seg button:active, .lchip:active { transform: none; } }
+main:focus { outline: none; }
+
+/* the small panel codes (SYS·01 and the like) measured 3.5:1 on the dark glass; a touch brighter clears 4.5:1 (found by the
+   accessibility check built from the library's a11y-tests method). Still the quietest text on the page. */
+.pcode { color: rgba(160, 200, 235, .68); }
+
+/* touch and pointer targets: at least 24px (WCAG 2.5.8), found by the audit built from impeccable's audit checklist */
+.cfold { min-width: 24px; min-height: 24px; }
+.mini { min-height: 24px; }
+
+/* keyboard focus: the skin removes outlines on many boxed things (hud-tech.css "outline: none"). Put one ring back for keyboard users
+   only (:focus-visible, so a mouse click shows nothing). Text fields keep their own bottom-line focus; toggles keep their own ring. */
+button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visible, [role="button"]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible { outline: 2px solid var(--steel); outline-offset: 2px; }
+main:focus-visible { outline: none; }
+.convo:focus-visible { outline: 2px solid var(--steel); outline-offset: 2px; }   /* a scrolling box is keyboard-focusable in Chrome */
+
+/* the clock: at wide screens it was squeezed by the four room buttons, so "07:06 PM" wrapped onto two lines and the date ran into the
+   corner readout (found by looking at a 1920x1080 render). It keeps its place and look, stays on one line, and is a little smaller. */
+.top .clock { flex: none; white-space: nowrap; }
+.top .clock b { font-size: 1.7rem; white-space: nowrap; }
+.top .clock span { font-size: .74rem; white-space: nowrap; }

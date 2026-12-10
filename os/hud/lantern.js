@@ -119,6 +119,8 @@ function seekHTML() {
     <section class="lcol"><h3 class="llabel">Out there</h3>${waitingHTML()}<div id="lweb">${webHTML()}</div><div id="lhunts">${huntsHTML()}</div></section>
   </div>`;
 }
+const catChip = (x) => x && x.cat ? `<em class="lb steel lcatchip" title="Sorted by what it is for${x.cat.also && x.cat.also.length ? "; also helps " + x.cat.also.join(", ") : ""}">${esc(x.cat.label)}</em>` : "";
+const CAT_ORDER = ["general", "security", "websites", "e-commerce", "marketing", "clipping", "r-d"];
 function badge(map, k, extra = "") { const b = map[k]; return b ? `<em class="lb ${b[2]}" title="${esc(b[1])}">${esc(b[0])}${extra}</em>` : ""; }
 function shelfHTML() {
   const S = SHELF; const c = (S && S.counts) || (O && O.counts) || {};
@@ -131,20 +133,23 @@ function shelfHTML() {
     ${filt.status === "parked" || filt.biz ? `<span class="dim">Parked skills say when they're worth waking.</span>` : ""}</div>`;
   if (!S) return controls + `<p class="empty">Reading the shelf…</p>`;
   if (!S.items.length) return controls + `<p class="empty">${q ? `Nothing on our shelf matches “${esc(q)}”. Look at what's out there, or start a deep hunt.` : "Nothing here with those filters."}</p>`;
-  const cards = S.items.filter(e => !hidden.has("s:" + e.key)).map(e => {
+  const shown = S.items.filter(e => !hidden.has("s:" + e.key)).sort((a, b) => CAT_ORDER.indexOf((a.cat || {}).home) - CAT_ORDER.indexOf((b.cat || {}).home));
+  let lastCat = null;
+  const cards = shown.map(e => {
+    const head = e.cat && e.cat.home !== lastCat ? (lastCat = e.cat.home, `</div><h4 class="lcat">${esc(e.cat.label)}</h4><div class="lcards">`) : "";
     const wake = e.status === "parked" ? `<p class="lwake"><b>Wake when:</b> ${esc(e.wake || "(not noted)")}${e.stage ? ` <span class="dim">· ${esc(e.biz || "")} · ${esc(e.stage)}</span>` : ""}</p>` : "";
     const used = e.usedBy && e.usedBy.length ? `<span>Used by ${esc(e.usedBy.join(", "))}</span>` : "";
     const sent = sentNow.has(e.name);
     const act = sent ? `<span class="ok">✓ Asked for a review</span>`
       : (e.status === "parked" || e.status === "inbox" || e.status === "index") ? `<button type="button" class="mini" data-ldecide="wake" data-name="${esc(e.name)}" data-url="${esc(e.link || "")}" data-source="library" title="Records your choice; a Claude session runs the review (scan and a read of its files) and asks you before it's approved">Ask for a review</button>`
       : e.status === "approved" && !(e.usedBy || []).includes("pyrex") ? `<button type="button" class="mini" data-lbrowse title="Browse all skills: every library set, each switched on after a scan">Turn on in Pyrex…</button>` : "";
-    return `<article class="lcard">
-      <header>${link(e.link, e.name, "lname")}${badge(STATUS, e.status)}</header>
+    return `${head}<article class="lcard">
+      <header>${link(e.link, e.name, "lname")}${badge(STATUS, e.status)}${catChip(e)}</header>
       <p>${esc(e.what || "")}</p>${wake}
       <footer>${e.kind ? `<span>${esc(e.kind)}</span>` : ""}${e.projects ? `<span>${esc(e.projects)}</span>` : ""}${e.cost ? `<span>${esc(e.cost)}</span>` : ""}${used}
         ${e.status === "skipped" && e.verdict ? `<span class="fix">${esc(e.verdict.slice(0, 140))}</span>` : ""}${act}</footer></article>`;
   }).join("");
-  return controls + `<p class="lcount dim">${S.total} ${q ? `match${S.total === 1 ? "" : "es"} for “${esc(q)}”` : "on the shelf"}${S.total > S.items.length ? `, best ${S.items.length} shown` : ""}</p><div class="lcards">${cards}</div><p class="wsrc">Source: ${esc(S.source)}</p>`;
+  return controls + `<p class="lcount dim">${S.total} ${q ? `match${S.total === 1 ? "" : "es"} for “${esc(q)}”` : "on the shelf"}${S.total > S.items.length ? `, best ${S.items.length} shown` : ""}</p><div class="lcards">${cards}</div><p class="wsrc">Source: ${esc(S.source)}</p>`.replace('<div class="lcards"></div>', "");
 }
 function waitingHTML() {
   const w = DEC && DEC.waiting || []; if (!w.length) return "";
@@ -171,7 +176,7 @@ function leadCard(x, source, trust) {
   const sc = scans[x.url];
   const scan = sc ? sc.busy ? `<span class="dim">Scanning…</span>` : sc.ok ? `<span class="lscan ${sc.scan.verdict}">Quick scan: ${esc(sc.scan.verdict)}${sc.scan.high && sc.scan.high.length ? ` · ${esc(sc.scan.high.slice(0, 2).map(h => h.why).join("; "))}` : ""} <span class="dim">(${esc((sc.skills || []).length)} skill${(sc.skills || []).length === 1 ? "" : "s"}, ${esc(sc.sha || "")})</span></span>` : `<span class="fix">${esc(sc.error || "Couldn't scan it.")}</span>` : "";
   return `<article class="lcard lead">
-    <header>${link(x.url, x.name, "lname")}${x.inLibrary ? badge(STATUS, x.inLibrary, " here") : badge(TRUST, trust)}</header>
+    <header>${link(x.url, x.name, "lname")}${x.inLibrary ? badge(STATUS, x.inLibrary, " here") : badge(TRUST, trust)}${catChip(x)}</header>
     ${x.what ? `<p>${esc(x.what)}</p>` : ""}${x.fit ? `<p class="lfit"><b>Fits because</b> ${esc(x.fit)}</p>` : ""}${x.flags ? `<p class="fix">⚑ ${esc(x.flags)}</p>` : ""}
     <footer>${x.kind ? `<span>${esc(x.kind)}</span>` : ""}${x.signals ? `<span>${esc(x.signals)}</span>` : ""}${x.cost ? `<span>${esc(x.cost)}</span>` : ""}${x.source && x.source !== source ? `<span>via ${esc(x.source)}</span>` : ""}
       ${scan}

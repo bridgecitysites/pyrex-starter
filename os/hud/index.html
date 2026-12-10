@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="/hud-tech.css">
 <link rel="stylesheet" href="/forge.css">
 <link rel="stylesheet" href="/lantern.css">
+<link rel="stylesheet" href="/polish.css">
 </head>
 <body data-state="idle" data-page="main" class="booting">
 <header class="top">
@@ -33,10 +34,11 @@
 </header>
 <p class="statusline" id="statusline" aria-live="polite"></p>
 
-<main class="grid">
+<a class="skip" href="#main">Skip to the main page</a>
+<main class="grid" id="main" tabindex="-1">
   <aside class="col left">
     <section class="panel vitals-panel"><h2>System vitals</h2><div id="vitals" class="vitals"></div></section>
-    <section class="panel fit"><h2>Directives <span class="dim">top 3</span> <button class="mini" data-run="plan-today" type="button">Refresh</button></h2><div id="directives"></div></section>
+    <section class="panel fit"><h2>Directives <span class="dim">top 3</span> <button class="mini" data-run="plan-today" type="button" aria-label="Refresh the directives">Refresh</button></h2><div id="directives"></div></section>
     <section class="panel grow wide"><h2>Waiting on you <span class="count" id="waitcount"></span></h2><ol id="waiting" class="waiting"></ol></section>
   </aside>
 
@@ -67,8 +69,8 @@
   <aside class="col right">
     <section class="panel"><h2>Skills</h2><div id="pinned" class="pinned" hidden></div><!-- Dec 7: the run buttons went (each panel below has its own Run; business updates run from the Watchfire) -->
       <div class="rowlinks"><button type="button" class="link" id="browse">Browse all skills</button><button type="button" class="link" data-openlantern title="The Lantern: search for a skill, here and out there">Find a skill</button><button type="button" class="link owner-only" data-openlib>Skills library</button><button type="button" class="link" id="training">Training log</button><button type="button" class="link owner-only" id="company">Company map</button><button type="button" class="link" id="customize" hidden>Customize dashboard</button></div></section>
-    <section class="panel grow tall"><h2>Morning page <button class="mini" data-run="morning-page" type="button">Run</button></h2><div id="morning" class="brief"></div></section>
-    <section class="panel grow wide"><h2>Intel wire <button class="mini" data-run="intel-brief" type="button">Run</button></h2><ul id="intel" class="wire"></ul></section>
+    <section class="panel grow tall"><h2>Morning page <button class="mini" data-run="morning-page" type="button" aria-label="Run the morning page">Run</button></h2><div id="morning" class="brief"></div></section>
+    <section class="panel grow wide"><h2>Intel wire <button class="mini" data-run="intel-brief" type="button" aria-label="Run the intel brief">Run</button></h2><ul id="intel" class="wire"></ul></section>
     <section class="panel"><h2>Documents <span class="dim">latest in the vault</span></h2><ul id="outputs" class="outputs"></ul></section>
   </aside>
 </main>

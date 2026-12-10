@@ -120,3 +120,6 @@ a.lname:hover { text-decoration: underline; text-underline-offset: 3px; color: #
 @media (min-width: 761px) and (max-width: 2600px) { .topright { gap: .35rem; } .topright button.holo { width: 8.4rem; height: 3.4rem; } }
 @media (min-width: 761px) and (max-width: 1700px) { .topright button.holo { width: 7.2rem; height: 3rem; } .top .clock { display: none; } }
 @media (min-width: 761px) and (max-width: 1300px) { .topright button.holo { width: 6.2rem; height: 2.7rem; } }
+/* skills sorted by what they are for (Dec 9) */
+.lcat { margin: 1.1rem 0 .4rem; letter-spacing: .08em; font-size: .78em; opacity: .8; }
+.lcatchip { margin-left: .35rem; }

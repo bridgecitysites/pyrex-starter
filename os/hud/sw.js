@@ -1,8 +1,8 @@
 // Makes Pyrex installable as an app (Edge/Chrome "Install Pyrex"). It caches only the HUD's
 // own static files, so the window still opens and says "start the bridge" if the bridge is off.
 // Live data (/api/*) is never cached.
-const CACHE = "pyrex-hud-v27";
-const SHELL = ["/hud.css", "/hud.js", "/core.js", "/core2d.js", "/ws.js", "/ws.css", "/cc-map.js", "/hud-tech.css", "/core-rings.js", "/agentnet.js", "/forge.js", "/forge.css", "/lantern.js", "/lantern.css", "/icons/lantern.svg", "/sfx.js", "/fold.js", "/books.js", "/presence.js", "/holosign.js", "/brain.js", "/starter.js", "/build.js", "/tour.js", "/calibrate.js", "/boxes.js", "/studio.js", "/m.css", "/m.js", "/m.webmanifest", "/core-rings.js", "/fonts.css", "/icons/pyrex.svg", "/icons/pyrex-192.png", "/manifest.webmanifest"];
+const CACHE = "pyrex-hud-v36";
+const SHELL = ["/hud.css", "/hud.js", "/core.js", "/core2d.js", "/ws.js", "/ws.css", "/cc-map.js", "/hud-tech.css", "/core-rings.js", "/agentnet.js", "/forge.js", "/forge.css", "/lantern.js", "/lantern.css", "/polish.css", "/icons/lantern.svg", "/sfx.js", "/fold.js", "/books.js", "/presence.js", "/holosign.js", "/brain.js", "/starter.js", "/build.js", "/tour.js", "/calibrate.js", "/boxes.js", "/studio.js", "/m.css", "/m.js", "/m.webmanifest", "/core-rings.js", "/fonts.css", "/icons/pyrex.svg", "/icons/pyrex-192.png", "/manifest.webmanifest"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {

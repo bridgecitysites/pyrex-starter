@@ -633,3 +633,14 @@ body.calibrating .grid, body.calibrating .dock, body.calibrating .top { filter: 
 .addskill .seg button[aria-current="true"] { color: var(--bone); border-bottom-color: var(--ember-t); }
 .scanlist { margin: .3rem 0 .8rem; padding-left: 1.1rem; font-size: .85rem; } .scanlist li.high { color: var(--ember-t); } .scanlist li.med { color: var(--muted); }
 .warn { color: var(--amber); }
+
+/* Skills library: pick the business first (Dec 8) */
+.libsk .scopes { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: .5rem 0 .7rem; }
+.libsk .scopes button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); padding: .25rem 0; font: 600 .74rem var(--mono); letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
+.libsk .scopes button small { opacity: .6; letter-spacing: 0; }
+.libsk .scopes button[aria-current="true"] { color: var(--bone); border-bottom-color: var(--ember-t); }
+.libsk .scopes button:focus-visible { outline: 1px solid var(--ember-t); outline-offset: 2px; }
+/* skills library sorted by what each skill is for (Dec 9) */
+.libgrp { margin: .5rem 0; }
+.libgrp > summary { cursor: pointer; padding: .3rem 0; }
+.libgrp select { font: inherit; font-size: .9em; }

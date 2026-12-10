@@ -43,7 +43,10 @@ export function inside(cfg, key, rel) {
   const root = path.resolve(repoDir(cfg, key)); const clean = String(rel || "").replace(/\\/g, "/").replace(/^\/+/, "");
   if (!clean || clean.split("/").some(s => s === ".." || (s.startsWith(".") && s !== ".well-known") || SKIP.has(s)) || SECRET.test(clean)) return null;
   const p = path.resolve(root, clean);
-  return p.startsWith(root + path.sep) ? p : null;
+  if (!p.startsWith(root + path.sep)) return null;
+  // a symlink inside a repo must not lead out of it (a committed link to a key or system file would otherwise be served)
+  try { if (fs.existsSync(p)) { const real = fs.realpathSync(p), rroot = fs.realpathSync(root); if (!(real === rroot || real.startsWith(rroot + path.sep))) return null; } } catch { return null; }
+  return p;
 }
 
 // What the Studio can show for a business: website drafts (folders with an index.html under sites/ or drafts/),
