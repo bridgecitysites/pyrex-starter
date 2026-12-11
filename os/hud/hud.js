@@ -2,7 +2,7 @@
 const NEEDS_RESTART = '<span class="hot">PYREX NEEDS A RESTART TO LOAD ITS UPDATE</span>  ·  double-click <b>Start Pyrex</b> (it replaces the old bridge by itself)';
 // every button that needs Pyrex's state says so plainly when it isn't there, instead of doing nothing
 const needS = (title) => { if (S) return false; modal(title, `<p>${NEEDS_RESTART}</p><p class="dim">The page is newer than the bridge running on this PC, so the bridge can't answer it yet.</p>`); return true; };
-const HUD_BUILD = "2026-12-10.6";   // must match the bridge's BUILD (server.mjs)
+const HUD_BUILD = "2026-12-10.7";   // must match the bridge's BUILD (server.mjs)
 const TOKEN = document.querySelector('meta[name="pyrex-token"]').content;
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

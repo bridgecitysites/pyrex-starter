@@ -17,7 +17,7 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const ago = (ms) => { const s = Math.round((Date.now() - ms) / 1000); return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s / 60)}m ago` : new Date(ms).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
 const termHome = document.createComment("terminal home (studio)");
 
-let S = null, key = null, since = 0, timer = 0, view = null, follow = true;   // view: { kind: "site", dir, index } | { kind: "file", path }
+let S = null, key = null, since = 0, timer = 0, view = null, follow = true, acts = [], evSeq = 0, lastEv = 0;   // view: { kind: "site", dir, index } | { kind: "file", path }
 
 export function html(b) {
   return `<div class="wstudio" data-studio="${esc(b.key)}">
@@ -27,6 +27,7 @@ export function html(b) {
         <label class="st-follow" title="Jump to whatever Claude is changing"><input type="checkbox" data-stfollow ${store("pyrex.studio.follow") === false ? "" : "checked"}> Follow</label>
         <button type="button" class="mini" data-streload>Reload</button>
         <button type="button" class="mini st-popbtn" data-stpop="skills" aria-expanded="false" title="Turn skills on or off for ${esc(b.name)}">Skills</button>
+        <button type="button" class="mini" data-stkeep title="Fills a message asking Claude to keep the draft as it is now as a previous version, so you can open it from this list later">📌 Keep</button>
         <button type="button" class="mini st-popbtn" data-stpop="switch" aria-expanded="false" title="Move to another draft, business or a fresh session">Switch ▾</button>
         <span class="st-state" aria-live="polite">Opening…</span></div>
       <div class="st-pop" hidden></div>
@@ -48,7 +49,7 @@ export function html(b) {
 // ---------- mount / release ----------
 export async function mount(b) {
   release();
-  key = b.key; follow = store("pyrex.studio.follow") !== false; view = store("pyrex.studio.view." + key);
+  key = b.key; follow = store("pyrex.studio.follow") !== false; view = store("pyrex.studio.view." + key); acts = []; evSeq = 0; lastEv = 0;
   const root = $(`.wstudio[data-studio="${key}"]`); if (!root) return;
   root.addEventListener("change", onChange); root.addEventListener("click", onClick); root.addEventListener("input", (e) => { if (e.target.matches("[data-skpq]")) { skq = e.target.value; const h = $(".skp-hits"); if (h) h.innerHTML = skpHits(); } }); $(".st-talk", root).addEventListener("submit", onTalk);
   await refresh(true);
@@ -100,6 +101,7 @@ async function session(startIfNone) {
 // ---------- what to show ----------
 // view: { kind: "site", dir, index, pages } a website draft, every page of it | { kind: "board" } everything the business
 // makes, as cards | { kind: "file", path } one file, as it's written
+const verView = (st, v) => ({ kind: "site", dir: st.dir, index: v.index, pages: v.pages, ver: { id: v.id, type: v.type, label: v.label, sha: v.sha || "", when: v.when }, ref: v.sha || "" });
 const siteView = (st) => ({ kind: "site", dir: st.dir, index: st.index, pages: st.pages && st.pages.length ? st.pages : [st.index] });
 async function refresh(first) {
   const k = key; const r = await jget(`/api/studio/${k}`).catch(() => null); if (k !== key) return;
@@ -107,22 +109,50 @@ async function refresh(first) {
   S = r; if (first) since = r.now;
   const ok = view && (view.kind === "board" || (view.kind === "site" && r.sites.some(s => s.dir === view.dir)) || (view.kind === "file" && r.recent.some(f => f.path === view.path)));
   if (!ok) view = r.sites.length ? siteView(r.sites[0]) : r.board.length ? { kind: "board" } : r.recent.length ? { kind: "file", path: r.recent[0].path } : null;
-  else if (view.kind === "site") view = siteView(r.sites.find(s => s.dir === view.dir));
+  else if (view.kind === "site" && !view.ver) view = siteView(r.sites.find(s => s.dir === view.dir));
+  else if (view.kind === "site" && view.ver && !(r.sites.find(s => s.dir === view.dir) || { versions: [] }).versions.some(x => x.id === view.ver.id)) view = siteView(r.sites.find(s => s.dir === view.dir));   // that version is gone
   picker(); feed(r.recent.slice(0, 14)); show(); setState("Live · watching for changes");
+}
+const short = (ms) => new Date(ms).toLocaleDateString([], { month: "short", day: "numeric" });
+function verBar(box) {
+  box.querySelector(".st-verbar")?.remove();
+  if (!view || !view.ver) return;
+  const v = view.ver, when = v.when ? new Date(v.when).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+  box.insertAdjacentHTML("afterbegin", `<div class="st-verbar" role="status"><b>${v.type === "kept" ? "📌 Kept version" : "↶ Earlier version"}</b> ${esc(v.label)}${v.type === "git" ? ` <span class="wmuted">(${esc(when)} · ${esc(v.sha.slice(0, 7))})</span>` : ""} · read-only
+    <button type="button" class="mini" data-stver="back">Back to current</button><button type="button" class="mini" data-stver="restore" title="Fills your message to Claude; you press Send">Ask Claude to bring it back</button></div>`);
 }
 function picker() {
   const sel = $(".st-pick"); if (!sel || !S) return;
   const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? "selected" : ""}>${esc(label)}</option>`;
-  sel.innerHTML = (S.board.length ? opt("board:", "Everything, as a board", view && view.kind === "board") : "")
-    + (S.sites.length ? `<optgroup label="Websites (every page)">${S.sites.map(s => opt("site:" + s.dir, `${s.dir || "(the main page)"}${s.pages && s.pages.length > 1 ? ` · ${s.pages.length} pages` : ""}`, view && view.kind === "site" && view.dir === s.dir)).join("")}</optgroup>` : "")
+  const here = (st) => view && view.kind === "site" && view.dir === st.dir && !view.ver;
+  const name = (st) => st.dir || "(the main page)";
+  // Dec 10 (owner): every draft, then its earlier versions underneath: the ones he told Claude to keep, then the draft's own history
+  const groups = S.sites.map(st => `<optgroup label="${esc(name(st))}">${opt("site:" + st.dir, `Current${st.pages && st.pages.length > 1 ? ` · ${st.pages.length} pages` : ""}`, here(st))}${(st.versions || []).map(v => opt("ver:" + st.dir + "|" + v.id, `${v.type === "kept" ? "📌 Kept" : "↶ Earlier"} · ${v.type === "git" ? short(v.when) + " · " : ""}${v.label}`, view && view.ver && view.dir === st.dir && view.ver.id === v.id)).join("")}</optgroup>`).join("");
+  sel.innerHTML = (S.board.length ? opt("board:", "Everything, as a board", view && view.kind === "board") : "") + groups
     + `<optgroup label="One file">${S.recent.slice(0, 20).map(f => opt("file:" + f.path, f.path, view && view.kind === "file" && view.path === f.path)).join("")}</optgroup>`;
 }
+const KIND = { added: ["+", "added", "New"], changed: ["~", "changed", "Edited"], removed: ["−", "removed", "Removed"] };
+const sz = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`;
+function detail(e) {
+  if (e.kind === "added") return e.lines != null ? `${e.lines} lines` : sz(e.size || 0);
+  if (e.kind === "removed") return e.lines != null ? `was ${e.lines} lines` : "";
+  if (e.dlines != null) return `${e.lines} lines (${e.dlines >= 0 ? "+" : "−"}${Math.abs(e.dlines)})`;
+  return e.dsize != null ? `${e.dsize >= 0 ? "+" : "−"}${sz(Math.abs(e.dsize))}` : "";
+}
+// Dec 10 (owner): "I want to see live progress: things being added, things removed". Newest first, each row says what happened and how much.
 function feed(list) {
   const ul = $(".st-feed"); if (!ul) return;
-  ul.innerHTML = list.map(f => `<li><button type="button" class="link" data-stfile="${esc(f.path)}">${esc(f.path)}</button><time>${esc(ago(f.mtime))}</time></li>`).join("") || '<li class="wmuted">No files yet.</li>';
+  const live = acts.length && Date.now() - lastEv < 12000;
+  const head = acts.length ? `<li class="st-feedh ${live ? "on" : ""}"><b>${live ? "● Claude is working" : "Activity"}</b><span>${live ? `last change ${Math.max(0, Math.round((Date.now() - lastEv) / 1000))}s ago · ` : ""}${acts.filter(e => e.kind === "added").length} added · ${acts.filter(e => e.kind === "changed").length} edited · ${acts.filter(e => e.kind === "removed").length} removed</span></li>` : "";
+  const rows = acts.slice().reverse().slice(0, 60).map(e => { const k = KIND[e.kind] || KIND.changed;
+    const name = e.kind === "removed" ? `<s>${esc(e.path)}</s>` : `<button type="button" class="link" data-stfile="${esc(e.path)}">${esc(e.path)}</button>`;
+    return `<li class="st-ev ${k[1]}${e.fresh ? " fresh" : ""}"><i title="${k[2]}">${k[0]}</i>${name}<em>${esc(detail(e))}</em><time>${esc(ago(e.t))}</time></li>`; }).join("");
+  const recent = (list || []).map(f => `<li><button type="button" class="link" data-stfile="${esc(f.path)}">${esc(f.path)}</button><time>${esc(ago(f.mtime))}</time></li>`).join("") || '<li class="wmuted">No files yet.</li>';
+  ul.innerHTML = head + (rows ? rows + `<li class="st-feedh"><b>Earlier</b></li>` : "") + recent;
+  for (const e of acts) e.fresh = false;
 }
-const previewURL = (rel) => `/preview/${S.pk}/${key}/${rel.split("/").map(encodeURIComponent).join("/")}`;
-const vkey = () => !view ? "" : view.kind === "site" ? "site:" + view.dir : view.kind === "board" ? "board" : "file:" + view.path;
+const previewURL = (rel) => `/preview/${S.pk}/${key}/${view && view.kind === "site" && view.ref ? "@" + view.ref + "/" : ""}${rel.split("/").map(encodeURIComponent).join("/")}`;   // an earlier commit is read straight from git (bridge: /@sha/)
+const vkey = () => !view ? "" : view.kind === "site" ? "site:" + view.dir + (view.ver ? "@" + view.ver.id : "") : view.kind === "board" ? "board" : "file:" + view.path;
 async function show(reloadOnly) {
   const box = $(".st-view"); if (!box || !S) return;
   store("pyrex.studio.view." + key, view);
@@ -132,7 +162,7 @@ async function show(reloadOnly) {
     const v = htmlFile ? { kind: "site", dir: "", index: view.path, pages: [view.path] } : view;
     if (reloadOnly && box.querySelector(".st-canvas") && box.dataset.v === vkey()) { refreshCanvas(box, v, reloadOnly); return; }
     if (box.dataset.v !== vkey()) { fitted = false; heights = {}; for (const u of Object.values(shotURLs)) URL.revokeObjectURL(u); shotURLs = {}; box.dataset.autofit = "1"; pins = []; }
-    box.dataset.v = vkey(); canvas(box, v);
+    box.dataset.v = vkey(); canvas(box, v); verBar(box);
     return;
   }
   const src = previewURL(view.path);
@@ -161,7 +191,7 @@ const DEVICES = [["desktop", "Desktop", 1440, 900], ["laptop", "Laptop", 1280, 8
 const GAP = 140, PAGE_GAP = 360, PAD = 34, TOP = 34, COL = 620, COL_GAP = 200, CARD_GAP = 70;
 let cam = { z: 0.3, x: 40, y: 60 }, fitted = false, heights = {}, shotURLs = {}, boards = [], pins = [], pointing = false, before = false;
 const shown = () => { const d = store("pyrex.studio.devices"); return Array.isArray(d) && d.length ? d : ["desktop", "phone"]; };
-const mode = () => store("pyrex.studio.canvas") === "live" ? "live" : "whole";
+const mode = () => view && view.ref ? "live" : store("pyrex.studio.canvas") === "live" ? "live" : "whole";   // an earlier commit has no files on disk to take pictures of: shown live
 const pageName = (p) => p.split("/").pop().replace(/\.html?$/i, "");
 const AD = () => key === "marketing" || /ads?|creative|campaign/i.test(key);   // pictures framed as feed posts
 
@@ -214,6 +244,7 @@ function canvas(box, v) {
       : `<span class="st-seg"><button type="button" class="mini" data-stsafe aria-pressed="${store("pyrex.studio.safe") !== false}" title="Show where TikTok, Reels and Shorts put their buttons and captions">Safe zones</button></span>`}
       <span class="st-seg"><button type="button" class="mini" data-stzoom="out" aria-label="Zoom out">−</button><b class="st-pct"></b><button type="button" class="mini" data-stzoom="in" aria-label="Zoom in">+</button>
         <button type="button" class="mini" data-stzoom="fit">Fit all</button><button type="button" class="mini" data-stzoom="width">Fit width</button><button type="button" class="mini" data-stzoom="100">100%</button></span>
+      ${v.kind === "site" || /\.html?$/i.test(v.index || "") ? `<span class="st-seg st-chrome"><button type="button" class="mini" data-stchrome="desktop" title="Open this page in your Chrome, in a viewer you can switch between Desktop, Tablet and Phone">↗ Open in Chrome</button><button type="button" class="mini" data-stchrome="phone" title="Open it in Chrome at phone size">📱 Phone in Chrome</button></span>` : ""}
       <button type="button" class="mini st-focus" data-stfocus title="Give the canvas the whole Forge (Esc to come back)">${document.body.classList.contains("studio-big") ? "⤡ Back" : "⤢ Big view"}</button></div>`;
   if (!fitted) fit(box, "all"); else apply(box);
   wire(box);
@@ -376,9 +407,16 @@ addEventListener("keydown", (e) => { if (e.key === "Escape" && pop) { popClose()
 async function poll() {
   if (!key || document.hidden || !$(`.wstudio[data-studio="${key}"]`)) return;
   syncTerm().catch(() => {});
-  const k = key; const r = await jget(`/api/studio/${k}/changes?since=${since}`).catch(() => null);
+  const k = key; const r = await jget(`/api/studio/${k}/changes?since=${since}&ev=${evSeq}`).catch(() => null);
   if (!r || !r.ok || k !== key) return;
-  if (!r.changes.length) return;
+  if (typeof r.seq === "number") { if (r.seq < evSeq) acts = []; evSeq = r.seq; }
+  if (r.events && r.events.length) { for (const e of r.events) acts.push({ ...e, fresh: true }); acts = acts.slice(-120); lastEv = Date.now(); }
+  const gone = (r.events || []).some(e => e.kind === "removed" || e.kind === "added");
+  if (!r.changes.length && !gone) { if (acts.length) feed(S && S.recent ? S.recent.slice(0, 14) : []); return; }   // (the "working" badge and the times keep moving)
+  if (!r.changes.length && gone) {   // something was only removed: redraw the lists, and the page if it showed that file
+    const f2 = await jget(`/api/studio/${k}`).catch(() => null); if (f2 && f2.ok && k === key) { S = f2; picker(); feed(f2.recent.slice(0, 14)); pulse(); setState(`Removed: ${r.events.filter(e => e.kind === "removed").map(e => e.path).slice(0, 2).join(", ")}`);
+      if (view && view.kind === "file" && r.events.some(e => e.kind === "removed" && e.path === view.path)) { view = f2.sites.length ? siteView(f2.sites[0]) : null; await show(); } }
+    return; }
   since = Math.max(since, ...r.changes.map(c => c.mtime));
   pulse();
   const newest = r.changes[0];
@@ -391,7 +429,7 @@ async function poll() {
     else if (S.board.some(i => i.path === newest.path)) view = { kind: "board" };
     else if (/\.(md|markdown|txt|html?|css|js|mjs|json|csv|ya?ml|svg|png|jpe?g|webp|gif)$/i.test(newest.path)) view = { kind: "file", path: newest.path };
     picker(); await show(); setState(`Following: ${newest.path}`);
-  } else if (touchesView) { if (view.kind === "site") view = siteView(S.sites.find(s => s.dir === view.dir) || view); await show(true); setState(`Updated ${stamp}: ${newest.path}`); }
+  } else if (touchesView) { if (view.kind === "site" && !view.ver) view = siteView(S.sites.find(s => s.dir === view.dir) || view); await show(true); setState(`Updated ${stamp}: ${newest.path}`); }
   else setState(`Changed: ${newest.path}`);
   // on the board, what's being written glows, and Follow brings it to the middle
   const box = $(".st-view");
@@ -471,11 +509,51 @@ async function sendToSession(text) {
   await jpost(`/api/term/${id}/input`, { d: "\r" }).catch(() => {});
   setState("Sent. Watch it work.");
 }
+// Dec 10 (owner): one click opens the draft in his own Chrome, in the bridge's device viewer (server.mjs: serveViewer)
+const stamp10 = () => { const d = new Date(), z = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
+function fillTalk(text) { const i = $(".st-talk input"); if (!i) return; i.value = text; i.focus(); setState("Message ready in the box on the right. Add a label if you like, then press Send."); }
+const KEEP_HOW = (dir) => `copy its page files (index*.html) into ${dir ? dir + "/" : ""}_versions/${stamp10()}-<short label>/ and put <base href="../../"> right after <head> in each copy so the images and styles still load; leave the originals where they are`;
+function keepVersion() {
+  const st = S && view && view.kind === "site" && S.sites.find(x => x.dir === view.dir); if (!st) { setState("Pick a website draft in the list first."); return; }
+  fillTalk(`Before you change anything else, keep the current version of ${st.dir || "this draft"} as a previous version: ${KEEP_HOW(st.dir)}. Label it: `);
+}
+function backToCurrent() { const st = S && view && S.sites.find(x => x.dir === view.dir); if (st) { view = siteView(st); picker(); show(); } }
+function restoreVersion() {
+  if (!view || !view.ver) return; const v = view.ver;
+  fillTalk(`Bring back the earlier version of ${view.dir || "this draft"}${v.type === "git" ? ` from commit ${v.sha} ("${v.label}")` : ` I kept as ${v.label}`}. First keep the current one as a previous version (${KEEP_HOW(view.dir)}). Then put the earlier version's pages back as the working files${v.type === "git" ? ` (git show ${v.sha}:<path>)` : " (copy them out of that folder and take the base tag out)"}. Don't commit; I'll look first.`);
+}
+async function openChrome(device) {
+  const rel = view && view.kind === "site" ? view.index : view && view.kind === "file" && /\.html?$/i.test(view.path) ? view.path : "";
+  if (!rel) { setState("Pick a website draft in the list first."); return; }
+  setState("Opening in Chrome…");
+  const r = await jpost(`/api/studio/${key}/open-chrome`, { path: rel, device, ref: view && view.ref || "" }).catch(() => null);
+  setState(r && r.ok ? `Opened ${rel} in ${r.via || "your browser"}${device === "phone" ? " at phone size" : ""}. It reloads when Claude changes the page.` : (r && r.error) || "Couldn't open it. Is Pyrex still running?");
+}
 function onTalk(e) { e.preventDefault(); const i = $(".st-talk input"); send(i.value); i.value = ""; }
 
-let rec = null;
+let rec = null, recog = null;
+// Dec 10: the owner could type to the talk bar but not speak. This PC has no Whisper or Groq key (the status line says MIC: BROWSER), so /api/voice/stt had nothing to answer with and the bar
+// never fell back the way the Hearth mic does. Now: use the bridge's transcriber when it has one, otherwise (or if it fails) the browser's own speech recognition.
+const speechAPI = () => window.SpeechRecognition || window.webkitSpeechRecognition;
+function talkBrowser(btn) {
+  const SR = speechAPI();
+  if (!SR) { setState("This window can't take speech. Type instead, or add a free Groq key in Settings → API keys."); return false; }
+  const r = recog = new SR(); r.lang = "en-CA"; r.interimResults = true; r.continuous = false;
+  const i = $(".st-talk input"); let final = "", failed = false;
+  btn.setAttribute("aria-pressed", "true"); setState("Listening… (speak, then pause; press the mic again to stop)");
+  r.onresult = (e) => { let t = ""; for (const res of e.results) { t += res[0].transcript; if (res.isFinal) final = t; } if (i) i.value = t; };
+  r.onerror = (e) => { failed = true; const m = { "not-allowed": "Windows or the browser is blocking the microphone for this window. Allow it in Settings → Privacy → Microphone, then try again.", "service-not-allowed": "Speech recognition is blocked here. Allow the microphone for this window, or type.",
+    "no-speech": "Didn't hear anything.", "audio-capture": "No microphone was found.", network: "Speech recognition needs the internet and couldn't reach it.", aborted: "" }[e.error]; if (m !== "") setState(m || `The microphone didn't start (${e.error}).`); };
+  r.onend = async () => { btn.setAttribute("aria-pressed", "false"); recog = null; const text = (final || (i && i.value) || "").trim();
+    if (text && !failed) { setState("Got it. Sending…"); await send(text); if (i) i.value = ""; } else if (!failed) setState("Didn't hear anything."); };
+  try { r.start(); } catch (e) { btn.setAttribute("aria-pressed", "false"); recog = null; setState("The microphone didn't start: " + (e.message || e.name)); return false; }
+  return true;
+}
 async function talk(btn) {
+  if (recog) { try { recog.stop(); } catch {} return; }
   if (rec) { rec.stop(); return; }
+  const st = HUD().state && HUD().state(), serverStt = !!(st && st.voice && st.voice.stt);
+  if (!serverStt) { talkBrowser(btn); return; }
   let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
   catch { setState("Pyrex needs the microphone for that. Allow it, or type."); return; }
   const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
@@ -494,7 +572,7 @@ async function talk(btn) {
     const blob = new Blob(chunks, { type: type || "audio/webm" });
     const r = await fetch("/api/voice/stt", { method: "POST", headers: { "x-pyrex-token": TOKEN, "content-type": blob.type }, body: blob }).then(x => x.json()).catch(() => ({ ok: false }));
     const text = String((r && r.text) || "").trim();
-    if (!r.ok || !text) { setState((r && r.error) || "Couldn't make out the words. Try again or type."); return; }
+    if (!r.ok || !text) { setState(((r && r.error) || "Couldn't make out the words.") + (speechAPI() ? " Press the mic and try again, or type." : " Try again or type.")); return; }
     const i = $(".st-talk input"); if (i) i.value = text;
     await send(text); if (i) i.value = "";
   };
@@ -504,13 +582,16 @@ async function talk(btn) {
 // ---------- clicks ----------
 function onChange(e) {
   if (e.target.matches("[data-skp]")) return skpToggle(e.target);
-  if (e.target.matches(".st-pick")) { const v = e.target.value; view = v === "board:" ? { kind: "board" } : v.startsWith("site:") ? (() => { const s = S.sites.find(x => x.dir === v.slice(5)); return s ? siteView(s) : null; })() : { kind: "file", path: v.slice(5) }; show(); }
+  if (e.target.matches(".st-pick")) { const v = e.target.value; view = v === "board:" ? { kind: "board" } : v.startsWith("site:") ? (() => { const s = S.sites.find(x => x.dir === v.slice(5)); return s ? siteView(s) : null; })() : v.startsWith("ver:") ? (() => { const i = v.lastIndexOf("|"), d = v.slice(4, i), id = v.slice(i + 1), st = S.sites.find(x => x.dir === d), ver = st && (st.versions || []).find(x => x.id === id); return ver ? verView(st, ver) : null; })() : { kind: "file", path: v.slice(5) }; show(); }
   if (e.target.matches("[data-stfollow]")) { follow = e.target.checked; store("pyrex.studio.follow", follow); }
 }
 async function onClick(e) {
   if (pop && !e.target.closest(".st-pop, [data-stpop]")) popClose();
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.stpop) return popOpen(t.dataset.stpop);
+  if (t.dataset.stchrome) return openChrome(t.dataset.stchrome);
+  if (t.dataset.stkeep !== undefined) return keepVersion();
+  if (t.dataset.stver) return t.dataset.stver === "back" ? backToCurrent() : restoreVersion();
   if (t.dataset.skpProfile !== undefined) return skpProfile(t);
   if (t.dataset.skpOn !== undefined) return skpSuggest(t);
   if (t.dataset.swSite !== undefined || t.dataset.swBiz !== undefined || t.dataset.swFresh !== undefined || t.dataset.swNext !== undefined) return switchAction(t);

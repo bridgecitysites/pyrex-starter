@@ -1,5 +1,5 @@
 // Bumped whenever the HUD and the bridge change together; the HUD compares it with its own and offers a restart.
-export const BUILD = "2026-12-10.6";
+export const BUILD = "2026-12-10.7";
 // THE BRIDGE: one brain for every front door. The HUD (browser app) and the pyrex CLI both talk
 // to it; it routes each request (router.mjs), runs skills (jobs.mjs), opens terminals, speaks and
 // listens (voice.mjs), and writes a receipt of every request into the vault.
@@ -163,10 +163,71 @@ const shotCache = new Map();
 const studioKey = (k) => knownRepo(k) && k !== "job-finder";
 const PREVIEW_CSP = "sandbox allow-scripts allow-forms allow-popups; default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; font-src 'self' https: data:; media-src 'self' https: data: blob:; connect-src 'none'; frame-ancestors 'self'; form-action 'none'; base-uri 'self'";
 const STORAGE_SHIM = `<script>try{localStorage.length}catch(e){(function(){function S(){var m=new Map();return{getItem:function(k){return m.has(String(k))?m.get(String(k)):null},setItem:function(k,v){m.set(String(k),String(v))},removeItem:function(k){m.delete(String(k))},clear:function(){m.clear()},key:function(i){return Array.from(m.keys())[i]||null},get length(){return m.size}}}try{Object.defineProperty(window,"localStorage",{value:S(),configurable:true});Object.defineProperty(window,"sessionStorage",{value:S(),configurable:true})}catch(_){}})()}</script>`;
+// The viewer (owner, Dec 10: "one click opens the website in my Chrome so I can go through it and see how it feels on a phone"): a small page, opened in a real browser,
+// that shows the draft in a frame at desktop, laptop, tablet or phone size, so its own media queries answer the way they would on that device. Served from the same secret preview
+// address as the draft itself (nobody else can guess it), read-only, and the frame is the same sandboxed preview as in the Forge.
+const VIEW_DEV = { desktop: [1440, 900], laptop: [1280, 800], tablet: [834, 1112], phone: [390, 844] };
+function serveViewer(res, key, dev, rel, sha) {
+  const f = studio.inside(cfg, key, rel);
+  if (!/\.html?$/i.test(rel) || !(sha ? studio.gitFile(cfg, key, sha, rel) : f && fs.existsSync(f))) return send(res, 404, { error: "not found" });
+  const pk = studio.previewKey(cfg), root = `/preview/${pk}/${key}/`, base = sha ? `${root}@${sha}/` : root, enc = (r) => r.split("/").map(encodeURIComponent).join("/");
+  const st = sha ? null : studio.studio(cfg, key), site = st && st.ok ? st.sites.find(x => x.pages && x.pages.includes(rel)) : null;
+  const pages = sha ? studio.versionPages(cfg, key, sha, rel) : site ? site.pages : [rel];
+  const data = JSON.stringify({ base, view: `${root}__viewer/`, sha: sha || "", dev, rel, pages: pages.map(p => ({ p, u: base + enc(p) })), sizes: VIEW_DEV }).replace(/</g, "\\u003c");
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${sha ? "Earlier version" : "Draft preview"} · ${key}</title>
+<style>*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:flex;flex-direction:column;background:#14151a;color:#e8e6e1;font:14px system-ui,sans-serif}
+.bar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;padding:.55rem .8rem;background:#1c1d24;border-bottom:1px solid #2c2e38}
+.bar b{letter-spacing:.08em;text-transform:uppercase;font-size:.72rem;color:#c8102e;margin-right:.4rem}
+button,select{font:inherit;color:#e8e6e1;background:#262833;border:1px solid #3a3d4c;border-radius:6px;padding:.35rem .7rem;cursor:pointer}
+button[aria-pressed=true]{background:#c8102e;border-color:#c8102e;color:#fff}.sp{flex:1}.note{color:#9a9cab;font-size:.8rem}
+.stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;padding:14px}
+.dev{transform-origin:center center;flex:none;background:#000;border-radius:var(--r,0);padding:var(--pad,0);box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.dev.phone{--r:44px;--pad:12px}.dev.tablet{--r:26px;--pad:12px}iframe{display:block;border:0;background:#fff;border-radius:calc(var(--r,0)*.62)}</style></head>
+<body><div class="bar"><b>${sha ? "Earlier version " + sha.slice(0, 7) : "Draft preview"}</b><span id="devs"></span><select id="pg" aria-label="Page"></select><button id="rot" title="Turn sideways">⟳ Rotate</button><button id="rel">Reload</button><label class="note"><input type="checkbox" id="auto" checked> Reload when the draft changes</label><span class="sp"></span><span class="note">Forms are switched off in this preview. For touch and phone behaviour in Chrome: F12, then Ctrl+Shift+M.</span></div>
+<div class="stage" id="stage"><div class="dev" id="dev"><iframe id="fr" title="Draft" sandbox="allow-scripts allow-popups allow-forms"></iframe></div></div>
+<script>(function(){var D=${data},dev=D.dev,rot=false,cur=D.rel,sizes=D.sizes,$=function(i){return document.getElementById(i)};
+var names={desktop:"Desktop",laptop:"Laptop",tablet:"Tablet",phone:"Phone"};
+function url(p){for(var i=0;i<D.pages.length;i++)if(D.pages[i].p===p)return D.pages[i].u;return D.base+p}
+function fit(){var s=sizes[dev],w=s[0],h=s[1];if(rot){var t=w;w=h;h=t}var pad=(dev==="phone"||dev==="tablet")?24:0,fr=$("fr"),d=$("dev"),st=$("stage");
+fr.style.width=w+"px";fr.style.height=h+"px";d.className="dev "+dev;var k=Math.min((st.clientWidth-28)/(w+pad),(st.clientHeight-28)/(h+pad),1);d.style.transform="scale("+k+")";d.style.margin=(-(h+pad)*(1-k)/2)+"px "+(-(w+pad)*(1-k)/2)+"px"}
+function draw(){$("devs").innerHTML=Object.keys(names).map(function(k){return '<button data-d="'+k+'" aria-pressed="'+(k===dev)+'">'+names[k]+'</button>'}).join(" ");
+$("pg").innerHTML=D.pages.map(function(p){return '<option value="'+p.p.replace(/"/g,"&quot;")+'"'+(p.p===cur?" selected":"")+'>'+p.p+'</option>'}).join("");$("pg").hidden=D.pages.length<2}
+function load(){$("fr").src=url(cur)+"?v="+Date.now()}
+$("devs").addEventListener("click",function(e){var d=e.target.getAttribute&&e.target.getAttribute("data-d");if(d){dev=d;rot=false;draw();fit();history.replaceState(null,"",D.view+dev+"/"+(D.sha?"@"+D.sha+"/":"")+cur.split("/").map(encodeURIComponent).join("/"))}});
+$("pg").addEventListener("change",function(){cur=$("pg").value;load()});$("rot").addEventListener("click",function(){rot=!rot;fit()});$("rel").addEventListener("click",load);
+addEventListener("resize",fit);draw();fit();load();
+var last="";setInterval(function(){if(!$("auto").checked||document.hidden)return;fetch(url(cur)+"?v="+Date.now(),{cache:"no-store"}).then(function(r){return r.text()}).then(function(t){var h=t.length+":"+t.slice(0,200)+t.slice(-200);if(last&&h!==last)load();last=h}).catch(function(){})},2500)})();</script></body></html>`;
+  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+    "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
+  res.end(html);
+}
+
+// open a URL in the owner's Chrome (or, failing that, his default browser). Spawned directly, never through a shell, so the address can't be read as a command.
+function openInChrome(url) {
+  if (process.env.PYREX_OPEN_STUB) { try { fs.appendFileSync(process.env.PYREX_OPEN_STUB, url + "\n"); } catch {} return { ok: true, via: "stub" }; }
+  if (process.platform === "win32") {
+    const pf = [process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.LOCALAPPDATA].filter(Boolean).map(d => path.join(d, "Google", "Chrome", "Application", "chrome.exe"));
+    const chrome = pf.find(x => fs.existsSync(x));
+    try {
+      if (chrome) { spawn(chrome, ["--new-window", url], { detached: true, stdio: "ignore" }).unref(); return { ok: true, via: "Chrome" }; }
+      spawn("rundll32", ["url.dll,FileProtocolHandler", url], { detached: true, stdio: "ignore" }).unref(); return { ok: true, via: "your default browser (Chrome wasn't found)" };
+    } catch (e) { return { ok: false, error: "Couldn't open a browser: " + e.message }; }
+  }
+  try { const cmd = process.platform === "darwin" ? ["open", ["-a", "Google Chrome", url]] : ["xdg-open", [url]]; spawn(cmd[0], cmd[1], { detached: true, stdio: "ignore" }).on("error", () => {}).unref(); return { ok: true, via: "your browser" }; }
+  catch (e) { return { ok: false, error: "Couldn't open a browser: " + e.message }; }
+}
+
 function servePreview(res, pathname) {
   const m = /^\/preview\/([a-f0-9]{24})\/([a-z0-9-]{1,40})\/(.*)$/.exec(pathname);
   if (!m || m[1] !== studio.previewKey(cfg) || !studioKey(m[2])) return send(res, 404, { error: "not found" });
   let rel; try { rel = decodeURIComponent(m[3]); } catch { return send(res, 400, { error: "bad path" }); }
+  { const vw = /^__viewer\/(desktop|laptop|tablet|phone)\/(?:@([0-9a-f]{7,40})\/)?(.+)$/.exec(rel); if (vw) return serveViewer(res, m[2], vw[1], vw[3], vw[2]); }
+  { const old = /^@([0-9a-f]{7,40})\/(.+)$/.exec(rel);   // a page as it was in an earlier commit (the Forge's version list); read straight from git
+    if (old) { const buf = studio.gitFile(cfg, m[2], old[1], old[2]); if (!buf) return send(res, 404, { error: "not found" });
+      const ext = path.extname(old[2]).toLowerCase(), type = TYPES[ext] || ({ ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".htm": "text/html; charset=utf-8", ".woff": "font/woff", ".ttf": "font/ttf" })[ext] || "application/octet-stream";
+      let data = buf; if (type.startsWith("text/html")) { const t = buf.toString("utf8"), at = /<head[^>]*>/i.exec(t); data = Buffer.from(at ? t.slice(0, at.index + at[0].length) + STORAGE_SHIM + t.slice(at.index + at[0].length) : STORAGE_SHIM + t); }
+      res.writeHead(200, { "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cross-Origin-Resource-Policy": "cross-origin", "X-Frame-Options": "SAMEORIGIN", "Content-Security-Policy": PREVIEW_CSP });
+      return res.end(data); } }
   let f = studio.inside(cfg, m[2], rel || "index.html");
   if (f && fs.existsSync(f) && fs.statSync(f).isDirectory()) f = studio.inside(cfg, m[2], path.posix.join(rel, "index.html"));
   if (!f || !fs.existsSync(f) || !fs.statSync(f).isFile() || fs.statSync(f).size > 30e6) return send(res, 404, { error: "not found" });
@@ -350,6 +411,15 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/skills/describe" && req.method === "POST") { const b = await json(req); return send(res, 200, await learn.describe(cfg, b.text)); }
     // ---------- core skills: always installed (core.mjs) ----------
     // ---------- Pyrex on your phone (phone.mjs): set up from Settings → Phone, at the PC ----------
+    { const oc = /^\/api\/studio\/([a-z0-9-]{1,40})\/open-chrome$/.exec(p);   // the Forge's "Open in Chrome": the draft in a real browser, in the device viewer
+      if (oc && req.method === "POST") {
+        const b = await json(req), key = oc[1], rel = String(b.path || ""), dev = ["desktop", "laptop", "tablet", "phone"].includes(b.device) ? b.device : "desktop", ref = studio.shaOk(b.ref) ? String(b.ref) : "";
+        if (!studioKey(key) || !/\.html?$/i.test(rel) || !(ref ? studio.gitFile(cfg, key, ref, rel) : studio.inside(cfg, key, rel))) return send(res, 404, { ok: false, error: "There's no page to open yet. Ask Claude to build one first." });
+        const u = `http://127.0.0.1:${cfg.port}/preview/${studio.previewKey(cfg)}/${key}/__viewer/${dev}/${ref ? "@" + ref + "/" : ""}${rel.split("/").map(encodeURIComponent).join("/")}`;
+        const r = openInChrome(u); receipt({ kind: "open-preview", key, path: rel, via: "forge button" });
+        return send(res, r.ok ? 200 : 500, { ...r, url: u });
+      }
+    }
     { const sh = /^\/api\/studio\/([a-z0-9-]{1,40})\/shot$/.exec(p);   // a full-page picture of a draft, at a device width (shot.mjs)
       if (sh && req.method === "GET") {
         const key = sh[1], index = String(url.searchParams.get("path") || ""), dev = SHOT_DEVICES[url.searchParams.get("dev")] || SHOT_DEVICES.desktop;
@@ -380,7 +450,7 @@ const server = http.createServer(async (req, res) => {
       if (sm && req.method === "GET") {
         if (!studioKey(sm[1])) return send(res, 404, { ok: false, error: "No studio for that." });
         if (!sm[2]) return send(res, 200, studio.studio(cfg, sm[1]));
-        if (sm[2] === "changes") return send(res, 200, studio.changes(cfg, sm[1], url.searchParams.get("since")));
+        if (sm[2] === "changes") return send(res, 200, studio.changes(cfg, sm[1], url.searchParams.get("since"), url.searchParams.get("ev")));
         return send(res, 200, studio.file(cfg, sm[1], url.searchParams.get("path")));
       } }
     if (p === "/api/phone" && req.method === "GET") { const s = phoneStatus(cfg); return send(res, 200, { ...s, full: !!cfg.phoneFull, qr: s.url ? qrSvg(s.url) : null, port: cfg.port }); }

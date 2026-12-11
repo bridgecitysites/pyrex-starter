@@ -228,7 +228,7 @@ body[data-page="main"] #wsbg { display: none; }
 .st-code { white-space: pre-wrap; word-break: break-word; font: .85rem/1.5 var(--mono); color: var(--text); margin: 0; }
 .st-doc { max-width: 52rem; line-height: 1.6; }
 .st-empty { display: grid; place-content: center; text-align: center; height: 100%; color: var(--text); }
-.st-feed { list-style: none; margin: .7rem 0 0; padding: 0; max-height: 7.5rem; overflow: auto; font-size: .82rem; }
+.st-feed { list-style: none; margin: .7rem 0 0; padding: 0; max-height: 11rem; overflow: auto; font-size: .82rem; }
 .st-feed li { display: flex; justify-content: space-between; gap: 1rem; padding: .15rem 0; } .st-feed time { color: var(--muted); font: .74rem var(--mono); white-space: nowrap; }
 .st-term { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .st-term > #termdrawer.studio { position: static !important; inset: auto !important; width: auto !important; height: 100% !important; max-height: none !important; flex: 1; display: flex; flex-direction: column; }
@@ -291,3 +291,23 @@ body[data-page="main"] #wsbg { display: none; }
 .sw-list button small { color: var(--muted); font-size: .72rem; } .sw-list button[aria-current="true"] { border-color: var(--ember-t); }
 .sw-list button:hover { border-color: rgba(160,200,235,.7); }
 .st-popbtn { white-space: nowrap; }
+
+/* live activity feed (Dec 10): added / edited / removed as Claude works */
+.st-feedh { display: flex; gap: .7rem; align-items: baseline; padding: .25rem 0 .15rem !important; color: var(--muted); font: .72rem var(--mono); text-transform: uppercase; letter-spacing: .06em; }
+.st-feedh.on b { color: var(--ember-t, #e8584f); animation: stlive 1.4s ease-in-out infinite; }
+.st-feedh span { text-transform: none; letter-spacing: 0; }
+.st-ev { justify-content: flex-start !important; align-items: baseline; }
+.st-ev i { font: 700 .85rem var(--mono); width: 1.1rem; text-align: center; font-style: normal; flex: none; }
+.st-ev.added i { color: #5fd38a; } .st-ev.changed i { color: #e8b04f; } .st-ev.removed i, .st-ev.removed s { color: #e8584f; }
+.st-ev .link, .st-ev s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
+.st-ev em { font: normal .74rem var(--mono); color: var(--muted); white-space: nowrap; margin-left: .2rem; }
+.st-ev time { margin-left: auto; }
+.st-ev.fresh { animation: stfresh 2.4s ease-out; }
+@keyframes stfresh { from { background: rgba(232,176,79,.28); } to { background: transparent; } }
+@keyframes stlive { 50% { opacity: .45; } }
+
+/* earlier-version banner (Dec 10) */
+.st-verbar { flex: none; margin: 0 0 .4rem; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .4rem .65rem; background: rgba(28,20,12,.94); border: 1px solid #e8b04f; border-radius: 6px; font-size: .82rem; }
+.st-verbar .mini:last-child { margin-left: auto; }
+.st-bar { flex-wrap: wrap; row-gap: .3rem; } .st-bar .st-pick { max-width: 26ch; min-width: 0; text-overflow: ellipsis; }
+.st-verbar .mini { white-space: nowrap; }
