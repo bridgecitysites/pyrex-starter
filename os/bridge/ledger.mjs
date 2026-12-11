@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { VAULT, isStarter, REPOS, OWNER_KEYS } from "./config.mjs";
 
-const OWNER_BIZ = ["websites", "marketing", "e-commerce", "clipping", "r-d", "pyrex"];
+const OWNER_BIZ = ["websites", "marketing", "e-commerce", "clipping", "r-d", "3d-model-house-tour", "pyrex"];
 // the starter edition keeps books for each project its person links
 const BIZ = { includes: (k) => /^[a-z0-9-]{1,40}$/.test(k) && (isStarter() ? REPOS.includes(k) : OWNER_BIZ.includes(k) || (REPOS.includes(k) && !OWNER_KEYS.includes(k))) };   // the owner's new ventures keep books too
 const file = (b) => path.join(VAULT, "books", b + ".json");

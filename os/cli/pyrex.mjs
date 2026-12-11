@@ -15,13 +15,17 @@ const up = () => fetch(base + "/api/ping").then(r => r.ok).catch(() => false);
 
 async function main() {
   if (!cmd || cmd === "help") {
-    console.log('pyrex ask "<request>" | run <skill> [--repo <key>] [--args "<what>"] | status | open [repo] | doctor | config key=value'); return;
+    console.log('pyrex ask "<request>" | run <skill> [--repo <key>] [--args "<what>"] | status | open [repo] | doctor | update-self | config key=value'); return;
   }
   if (cmd === "config") {           // pyrex config workspace=D:\\repos voice.python=C:\\...\\python.exe
     for (const kv of rest) { const i = kv.indexOf("="); if (i < 1) continue; const [k, v] = [kv.slice(0, i), kv.slice(i + 1)];
       if (k.startsWith("voice.")) cfg.voice[k.slice(6)] = v; else if (["workspace", "engine", "quickModel", "workModel", "chatModel", "hotkey", "hudScreen", "termPython"].includes(k)) cfg[k] = v;
       else if (k === "tokenMeter") cfg[k] = v !== "false"; }
     saveConfig(cfg); console.log(`Saved os/config.json (port ${cfg.port}, workspace ${cfg.workspace})`); return;
+  }
+  if (cmd === "update-self") {      // Start Pyrex runs this before it starts the bridge; the bridge's Update button runs it too. One JSON line, never an error exit.
+    const { updateCopy } = await import("../bridge/selfupdate.mjs"); const { ROOT } = await import("../bridge/config.mjs");
+    console.log(JSON.stringify(updateCopy(ROOT))); return;
   }
   const live = await up();
   if (cmd === "doctor") {

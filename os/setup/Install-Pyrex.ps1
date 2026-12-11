@@ -9,7 +9,7 @@ $ROOT = Split-Path -Parent $OS                    # ...\<this folder>
 $REPO_URL = ""
 $ORG = ""
 $REPOS = @()
-$GH_NAMES = @{ "hq" = "hq"; "skills-library" = "skills-library"; "websites" = "websites"; "marketing" = "marketing"; "e-commerce" = "E-Commerce"; "clipping" = "clipping"; "r-d" = "R-D"; "job-finder" = "job-finder" }
+$GH_NAMES = @{ "hq" = "hq"; "skills-library" = "skills-library"; "websites" = "websites"; "marketing" = "marketing"; "e-commerce" = "E-Commerce"; "clipping" = "clipping"; "r-d" = "R-D"; "3d-model-house-tour" = "3d-model-house-tour"; "job-finder" = "job-finder" }
 
 # The shareable starter build (os\edition.json says "starter") follows its own person's projects: no Bridge City repos.
 $STARTER = $false

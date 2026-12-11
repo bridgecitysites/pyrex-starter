@@ -10,6 +10,24 @@ $url = "http://127.0.0.1:$port/"
 
 function Up { try { (Invoke-WebRequest -UseBasicParsing -TimeoutSec 4 "$($url)api/ping").StatusCode -eq 200 } catch { $false } }
 
+# Bring this copy of Pyrex up to date first (Dec 10: a copy sat six days behind GitHub because nothing pulled it).
+# `pyrex update-self` is the same routine the Update button uses: vault files are committed first, any other edited file is
+# named and left alone, a clash is undone, nothing is discarded. Offline or any failure is noted in os\logs\start.log and Pyrex starts anyway.
+try {
+  $nodeExe = (Get-Command node -ErrorAction SilentlyContinue).Source
+  if ($nodeExe -and (Test-Path (Join-Path $ROOT ".git"))) {
+    $env:GIT_TERMINAL_PROMPT = "0"
+    $upOut = Join-Path $env:TEMP "pyrex-update.txt"
+    Remove-Item $upOut -ErrorAction SilentlyContinue
+    $upProc = Start-Process -FilePath $nodeExe -ArgumentList "`"$OS\cli\pyrex.mjs`" update-self" -WorkingDirectory $ROOT -WindowStyle Hidden -RedirectStandardOutput $upOut -PassThru
+    $upNote = "update-self"
+    if (-not $upProc.WaitForExit(45000)) { try { Stop-Process -Id $upProc.Id -Force } catch {}; $upNote = "update-self (stopped after 45 s, GitHub too slow)" }
+    $upText = ""; try { $upText = (Get-Content $upOut -Raw -ErrorAction Stop).Trim() } catch {}
+    New-Item -ItemType Directory -Force -Path (Join-Path $OS "logs") | Out-Null
+    try { Add-Content -Path (Join-Path $OS "logs\start.log") -Value ("{0} {1}: {2}" -f (Get-Date -Format s), $upNote, $upText) } catch {}
+  }
+} catch {}
+
 # A bridge from an older update still running? Stop it, so this start always loads the newest Pyrex.
 $want = ""
 try { $m = [regex]::Match((Get-Content (Join-Path $OS "bridge\server.mjs") -Raw), 'BUILD = "([^"]+)"'); if ($m.Success) { $want = $m.Groups[1].Value } } catch {}

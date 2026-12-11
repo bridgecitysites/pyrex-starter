@@ -1,8 +1,22 @@
 {
-  "version": "2026-12-09.9",
-  "published": "2026-12-10T04:11:51Z",
-  "source": "d0119cb",
+  "version": "2026-12-10.6",
+  "published": "2026-12-11T00:57:18Z",
+  "source": "a33c240",
   "notes": [
-    "Improvements and fixes."
+    "Audit test lists the Forge first and skips businesses that are not there",
+    "All-business audit: Windows-safe hook, Hearth ask bar no longer swallows long sentences, Forge names uncloned businesses",
+    "Forge talk bar no longer swallows work orders for Claude; its skills card can't squeeze the session away (build 2026-12-10.5)",
+    "One update routine (selfupdate.mjs) for Start Pyrex and the Update button; vault files never block an update; lock files, half-done rebases and slow GitHub handled; Sync vault hardened (build 2026-12-10.4)",
+    "Updates rebase so local vault commits can't block them; Sync vault rebases before it pushes (build 2026-12-10.3)",
+    "Pyrex keeps itself current: pull at every start, an Update and restart button, and pull failures say why (build 2026-12-10.2)",
+    "Forge Start button returns after a session closes; Skills and Switch panels in the Live bar (build 2026-12-10.1)",
+    "3D House Tours personalised across the Watchfire, books, Forge and routing",
+    "Set up offers the security sets once the library approves them",
+    "Map the new security finds under Security",
+    "Browse all skills rebuilt as a side rail; Set up for every business (build 2026-12-09.9)",
+    "Doctor checks every business repo is connected to the skills library; build 2026-12-09.8",
+    "Smoke test reads the page before matching (pipefail flake)",
+    "Full-library pass (clock fit, focus ring, tap targets, bar-meter values); build 2026-12-09.7",
+    "Whole-library pass: wiki-lint, stricter wiki-ingest, symlink guard, contrast"
   ]
 }

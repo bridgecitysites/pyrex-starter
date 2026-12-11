@@ -8,7 +8,7 @@ import path from "node:path";
 import { libraryDir } from "./shelf.mjs";
 
 // which "Fits" tags in the library's entries belong to which business here
-const FITS = { websites: ["web"], "e-commerce": ["ecom"], marketing: ["agency"], clipping: ["clipping"], "r-d": ["ops"], pyrex: ["ops"], hq: ["ops"] };
+const FITS = { websites: ["web"], "e-commerce": ["ecom"], marketing: ["agency"], clipping: ["clipping"], "3d-model-house-tour": ["web", "clipping"], "r-d": ["ops"], pyrex: ["ops"], hq: ["ops"] };
 const SKIP = new Set(["README.md", "creators.md"]);
 const STOP = new Set("a an and any are as at be by can do does for from get have how i in is it its know of on or our please that the this to we what with you tips tricks tip knowledge about library skills".split(" "));
 const words = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9&\- ]+/g, " ").split(/\s+/).filter(w => w.length > 2 && !STOP.has(w));

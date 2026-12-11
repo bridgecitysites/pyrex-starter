@@ -10,7 +10,7 @@ import { REPOS, repoDir, isStarter } from "./config.mjs";
 import { profile, mdFiles } from "./profile.mjs";
 
 const keys = () => [...REPOS.filter(r => r !== "job-finder"), "pyrex"];
-const NAMES = { hq: "HQ", "skills-library": "Skills library", websites: "Web Forge", marketing: "Marketing agency", "e-commerce": "E-commerce", clipping: "Clipping", "r-d": "R&D", pyrex: "Pyrex OS" };
+const NAMES = { hq: "HQ", "skills-library": "Skills library", websites: "Web Forge", marketing: "Marketing agency", "e-commerce": "E-commerce", clipping: "Clipping", "r-d": "R&D", "3d-model-house-tour": "3D House Tours", pyrex: "Pyrex OS" };
 const SKIP = /(^|\/)(\.git|node_modules|\.venv|__pycache__|dist|build|\.cache)(\/|$)|(^|\/)\.env|keys?\.json$|secret|credential|password|token|\.pem$|\.key$|(^|\/)vault\/(books|receipts)(\/|$)/i;
 // folders whose children are named after real people or businesses: keep the shape, hide the names
 const PRIVATE = /(^|\/)(sites|leads?|clients?|customers?|contacts?|prospects?|outreach|crm|calls?|inbox|applications?|people|creators)(\/|$)/i;

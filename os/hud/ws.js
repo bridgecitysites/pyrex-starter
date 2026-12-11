@@ -303,6 +303,7 @@ const TABS = {
   "e-commerce": [["overview", "Home"], ["setup", "Setup guide"], ["products", "Products and suppliers"], ["shops", "Shops"], ["money", "Money"], ["skills", "Skills"], ["agents", "Agents"], ["docs", "Research and docs"]],
   marketing: [["overview", "Agency overview"], ["clients", "Clients and pipeline"], ["money", "Money"], ["playbook", "Playbook"], ["skills", "Skills"], ["agents", "Agents"], ["docs", "Documents"]],
   clipping: [["overview", "Dashboard"], ["campaigns", "Campaigns"], ["money", "Money"], ["decisions", "Decisions"], ["skills", "Skills"], ["agents", "Agents"], ["docs", "Research"]],
+  "3d-model-house-tour": [["overview", "Tour desk"], ["jobs", "Tour jobs"], ["money", "Money"], ["toolkit", "Free toolkit"], ["decisions", "Decisions"], ["skills", "Skills"], ["agents", "Agents"], ["docs", "Start here and docs"]],
   "r-d": [["overview", "Overview"], ["board", "Ideas board"], ["experiments", "Experiments"], ["watch", "Watchlist"], ["skills", "Skills"], ["agents", "Agents"], ["docs", "Documents"]],
 };
 function renderBiz(b) {
@@ -413,6 +414,7 @@ function docsHTML(b) {
   const list = b.docs || b.research || [];
   return `<div class="wcard"><h3>Documents</h3><ul class="wdocs">${list.map(d => `<li><button type="button" data-bizdoc="${esc(b.key)}" data-path="${esc(d.path)}">${esc(d.title)}</button>${d.title !== d.path ? `<small>${esc(d.path)}</small>` : ""}</li>`).join("") || '<li class="empty">None found.</li>'}</ul></div>`;
 }
+const toolTable = (b) => (b.toolkit || []).length ? `<table class="wtable"><tr><th>Gap</th><th>Free route</th><th>Cost</th><th>Status</th></tr>${b.toolkit.map(r => `<tr><td>${esc(r.gap)}</td><td>${esc(r.route)}</td><td>${esc(r.cost)}</td><td>${esc(r.status)}</td></tr>`).join("")}</table>` : '<p class="empty">No toolkit file in the repo yet.</p>';
 const money = (n) => "$" + Number(n || 0).toLocaleString("en-CA");
 
 const SECTIONS = {
@@ -466,6 +468,19 @@ const SECTIONS = {
     money: (b) => booksSlot(b.key, "money"),
     campaigns: (b) => `${booksSlot(b.key, "crm")}`,
     decisions: (b) => `<div class="wcard"><h3>Decisions for you</h3><ol class="waiting">${b.decisions.map(d => `<li><b>${esc(d.q)}</b> ${esc(d.detail)}</li>`).join("")}</ol><p class="wsrc">Source: STATUS.md</p></div>`,
+  },
+  "3d-model-house-tour": {
+    overview: (b) => `<div class="wgrid">
+      <div class="wcard span2"><h3>Tour desk</h3><div class="wkpis">${b.kpis.map(kpiHTML).join("")}</div></div>
+      <div class="wcard span2"><h3>Where the business is</h3>${pipeHTML(b.pipeline, true)}</div>
+      <div class="wcard"><h3>Right now</h3><div class="wnext"><p><span>Stage</span>${esc(b.stage)}</p><p><span>Next</span>${esc(b.next || "—")}</p>${b.blocked ? `<p><span>Blocked on</span>${esc(b.blocked)}</p>` : ""}</div></div>
+      <div class="wcard"><h3>Two honest products</h3><p><b>Guided-capture tour:</b> a real walkable 3D model from a phone walkthrough.</p><p><b>Photos-only tour:</b> pan and zoom over real photos. Never called 3D.</p><p class="wsrc">Source: CLAUDE.md in the repo</p></div>
+      <div class="wcard span2"><h3>Gaps against Giraffe360 <span class="wmuted">free routes found 2026-12-09</span></h3>${toolTable(b)}</div>
+      ${(b.statusLog || []).length ? `<div class="wcard span2"><h3>Status log</h3><ul class="wfeed">${b.statusLog.map(r => `<li><time>${esc(r.date.slice(5))}</time><span>${esc(r.text)}</span></li>`).join("")}</ul></div>` : ""}</div>`,
+    jobs: (b) => booksSlot(b.key, "crm"),
+    money: (b) => booksSlot(b.key, "money"),
+    toolkit: (b) => `<div class="wcard"><h3>Free toolkit <span class="wmuted">$0 routes for floor plans, staging, HDR and sky, flythroughs</span></h3>${toolTable(b)}<p class="wsrc">Source: docs/free-toolkit.md. Every route is untested on a real property until the test property is shot.</p></div>`,
+    decisions: (b) => `<div class="wcard"><h3>Decisions for you</h3><ol class="waiting">${(b.decisions || []).map(d => `<li><b>${esc(d.q)}</b> ${esc(d.detail)}</li>`).join("") || "<li>None open.</li>"}</ol><p class="wsrc">Source: STATUS.md</p></div>`,
   },
   "r-d": {
     experiments: (b) => booksSlot(b.key, "crm"),

@@ -4,6 +4,7 @@
 //   website creation: projects from inquiry to launch and care plan (the HoneyBook / Moxie flow), care-plan MRR
 //   e-commerce: products and suppliers (sample → approved → live), sales against product cost, ad spend, ROAS/POAS
 //   clipping: campaigns (found → accepted → posting → paid), estimated earnings from rate × views
+//   3D House Tours: tour jobs (inquiry → quoted → capture booked → captured → building → in review → delivered → paid)
 //   R&D: experiments (idea → testing → result → adopted)
 // Everything is what the owner records here (vault/books/<business>.json). No invented numbers: empty says so.
 const $ = (s, r = document) => r.querySelector(s);
@@ -52,6 +53,15 @@ export const CONF = {
       kpis: (L) => [["Running", L.filter(x => ["Accepted", "Posting"].includes(x.stage)).length, ""], ["Est. earned", money(L.reduce((s, x) => s + num(x.rate) * num(x.views) / 1000, 0)), "rate × views, before caps"],
         ["Views logged", L.reduce((s, x) => s + num(x.views), 0).toLocaleString("en-CA"), ""]] },
     money: { in: ["Campaign payout", "Ad revenue", "Other"], out: ["Tools", "Other"] },
+  },
+  "3d-model-house-tour": {
+    crm: { title: "Tour jobs", noun: "job", like: "a real-estate media job board: inquiry to delivered tour",
+      stages: ["Inquiry", "Quoted", "Capture booked", "Captured", "Building", "In review", "Delivered", "Paid"],
+      fields: [["name", "Listing label (no street address)", "text"], ["tier", "Tier (guided capture or photos only)", "text"], ["value", "Tour fee $", "num"], ["addons", "Add-ons", "text"], ["next", "Next step", "text"], ["nextDate", "Next date", "date"]],
+      kpis: (L) => { const by = (st) => L.filter(x => st.includes(x.stage));
+        return [["Open job value", money(by(["Inquiry", "Quoted", "Capture booked", "Captured", "Building", "In review"]).reduce((s, x) => s + num(x.value), 0)), "inquiry to review"], ["Delivered", by(["Delivered", "Paid"]).length, ""],
+          ["Avg tour fee", by(["Delivered", "Paid"]).length ? money(by(["Delivered", "Paid"]).reduce((s, x) => s + num(x.value), 0) / by(["Delivered", "Paid"]).length) : "—", "delivered and paid jobs"], ["In production", by(["Captured", "Building", "In review"]).length, ""]]; } },
+    money: { in: ["Tour fee", "Add-on", "Rush fee", "Other"], out: ["Capture app", "Compute", "Hosting", "Tools", "Other"] },
   },
   "r-d": {
     crm: { title: "Experiments", noun: "experiment", like: "a test board: hypothesis to result",

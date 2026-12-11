@@ -21,7 +21,7 @@ const KIND = {
 // any other project (the starter edition) takes a colour from this wheel, by its name
 const WHEEL = ["120,190,255", "255,140,90", "120,240,170", "255,110,160", "250,240,140", "190,120,255", "110,240,230", "255,200,120"];
 const armCol = (g) => ARMCOL[g] || WHEEL[[...String(g)].reduce((a, c) => a + c.charCodeAt(0), 0) % WHEEL.length];
-const ARMCOL = { hq: "255,200,120", "skills-library": "190,120,255", websites: "120,190,255", marketing: "255,140,90", "e-commerce": "120,240,170", clipping: "255,110,160", "r-d": "250,240,140", pyrex: "255,90,90" };
+const ARMCOL = { hq: "255,200,120", "skills-library": "190,120,255", websites: "120,190,255", marketing: "255,140,90", "e-commerce": "120,240,170", clipping: "255,110,160", "r-d": "250,240,140", "3d-model-house-tour": "90,215,235", pyrex: "255,90,90" };
 let G = null, view = { x: 0, y: 0, k: 1 }, hover = null, pick = null, raf = 0, cv, ctx, W = 0, H = 0, dpr = 1, off = new Set(), q = "", stars = [], sprites = {}, pulses = [];
 
 // ---------- open / close, through black fire ----------

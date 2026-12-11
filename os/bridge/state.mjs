@@ -36,7 +36,7 @@ const strip = (s) => s.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\*\*|`/g
 // "Web Forge (websites)" -> "websites"; "R&D (R-D)" -> "r-d"; "Skills Library" -> "skills-library".
 function businessKey(name) {
   const m = /\(([^;)]+)/.exec(name);
-  const k = (m ? m[1] : name).trim().toLowerCase().replace(/\s+/g, "-");
+  const k = (m ? m[1] : name).trim().toLowerCase().replace(/\s+/g, "-").replace(/^repo-/, "");
   return REPOS.includes(k) || k === "pyrex" ? k : null;
 }
 

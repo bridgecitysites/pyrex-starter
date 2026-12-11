@@ -21,7 +21,7 @@ const HUD = () => window.pyrexHUD || {};
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
 
-let BIZ = [], ORDERS = [], CH = null, cur = store("pyrex.forge.biz") || null, poll = 0, from = "main";
+let BIZ = [], NOTCLONED = [], ORDERS = [], CH = null, cur = store("pyrex.forge.biz") || null, poll = 0, from = "main";
 
 // ---------- the briefs ----------
 const BRIEFS = [
@@ -32,6 +32,18 @@ const BRIEFS = [
   ["review", "Review changes", () => `Review the uncommitted changes in this repo (git diff). Tell me what changed, what looks risky and what's left. Don't commit.`],
   ["close", "Close the session", () => `Do the session close from CLAUDE.md: update STATUS.md and updates/latest.json, then show me the commit before you push.`],
 ];
+
+// briefs that belong to one business only: they come after the general ones and follow that business's own gates
+const BIZ_BRIEFS = {
+  "3d-model-house-tour": [
+    ["t-validate", "Check a capture", () => `Run pipeline/ingest/validate_capture.py on the capture folder I name: ___. Report frame count, blur and overlap in plain words and say whether it is good enough for reconstruction. Don't send anything to a client.`],
+    ["t-photos", "Build photos-only tour", () => `Build the photos-only tour from the photos I name: ___, with pipeline/deliver/build_photos_only_tour.py. Confirm we have the right to use these photos first. Label it a photos tour, never a 3D model. Give me the one HTML file and don't send it to anyone.`],
+    ["t-toolkit", "Test a free route", () => `Read docs/free-toolkit.md and test the free route for ___ (floor plan, staging, HDR, sky or flythrough) on my test property. Record what worked, what it cost (it must stay $0) and update the table. Install nothing from outside the library without a scan and my OK.`],
+    ["t-guide", "Draft capture guide", () => `Draft the shot list and walking guide for a client or our own shooter: steady phone walk, room overlap, bracketed interiors, good light. Keep it plain and for me to review; don't send it.`],
+    ["t-claims", "Claims check", () => `Check every claim in ___ against CLAUDE.md's gates: 3D only for guided capture, staged and edited images labelled, no invented numbers or reviews. List what to fix.`],
+  ],
+};
+const briefsFor = (b) => [...BRIEFS, ...(BIZ_BRIEFS[b && b.key] || [])];
 
 // ---------- open / close ----------
 export async function open(key) {
@@ -59,6 +71,7 @@ function setBtn(on) { const b = $("#forgebtn"); if (b) { b.setAttribute("aria-pr
 async function load() {
   const [b, o] = await Promise.all([jget("/api/biz").catch(() => null), jget("/api/forge/orders").catch(() => [])]);
   BIZ = b && Array.isArray(b.businesses) ? b.businesses.filter(x => x.started && !x.missing) : [];
+  NOTCLONED = b && Array.isArray(b.businesses) ? b.businesses.filter(x => x.started && x.missing).map(x => x.name) : [];   // started businesses whose repo isn't on this PC: say so, don't hide them
   BIZ.push({ key: "pyrex", name: "Pyrex itself", stage: "This OS", next: "", waits: [] });
   if (!(window.pyrexBrand && window.pyrexBrand.starter)) BIZ.push({ key: "skills-library", name: "Skills library", stage: "Every skill we find", next: "", waits: [] });   // the Lantern briefs library work here
   ORDERS = Array.isArray(o) ? o : [];
@@ -80,8 +93,8 @@ function render() {
   const orders = ORDERS.filter(o => o.biz === b.key);
   $("#forge").innerHTML = `
   <aside class="fcol fleft">
-    <div class="wcard"><h3>Work on</h3><div class="fbiz">${BIZ.map(x => `<button type="button" data-fbiz="${esc(x.key)}" aria-current="${x.key === b.key}"><b>${esc(x.name)}</b><small>${esc(String(x.stage || "").split(/[;(]/)[0].slice(0, 54))}</small>${(x.waits || []).length ? `<em>${x.waits.length}</em>` : ""}</button>`).join("")}</div></div>
-    <div class="wcard fbrief"><h3>Quick briefs</h3><div class="fchips">${BRIEFS.map(([k, n]) => `<button type="button" class="chipbtn" data-fbrief="${k}">${esc(n)}</button>`).join("")}</div>
+    <div class="wcard"><h3>Work on</h3><div class="fbiz">${BIZ.map(x => `<button type="button" data-fbiz="${esc(x.key)}" aria-current="${x.key === b.key}"><b>${esc(x.name)}</b><small>${esc(String(x.stage || "").split(/[;(]/)[0].slice(0, 54))}</small>${(x.waits || []).length ? `<em>${x.waits.length}</em>` : ""}</button>`).join("")}</div>${NOTCLONED.length ? `<p class="fnote">Not on this PC yet: ${esc(NOTCLONED.join(", "))}. Run Install Pyrex and say yes to cloning the repos, then press Pull repos.</p>` : ""}</div>
+    <div class="wcard fbrief"><h3>Quick briefs</h3><div class="fchips">${briefsFor(b).map(([k, n]) => `<button type="button" class="chipbtn" data-fbrief="${k}">${esc(n)}</button>`).join("")}</div>
       <p class="wmuted">A brief goes into the talk bar for you to finish; nothing is sent until you press Send.</p></div>
     <div class="wcard forders"><h3>Work orders <span class="wmuted">${esc(b.name)}</span></h3>
       <form class="faddorder" autocomplete="off"><input type="text" placeholder="Add something to do for ${esc(b.name)}…" aria-label="New work order"><button type="submit" class="btn">Add</button></form>
@@ -113,8 +126,8 @@ document.addEventListener("click", async (e) => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.id === "forgebtn") return document.body.dataset.page === "forge" ? close() : open();
   if (!t.closest("#forge")) return;
-  if (t.dataset.fbiz) { cur = t.dataset.fbiz; store("pyrex.forge.biz", cur); CH = null; HUD().setFocus && HUD().setFocus(cur); render(); return; }
-  if (t.dataset.fbrief) { const b = biz(), f = BRIEFS.find(x => x[0] === t.dataset.fbrief); studioFill(f[2](b)); return; }
+  if (t.dataset.fbiz) return switchTo(t.dataset.fbiz);
+  if (t.dataset.fbrief) { const b = biz(), f = briefsFor(b).find(x => x[0] === t.dataset.fbrief); studioFill(f[2](b)); return; }
   if (t.dataset.fstart) { const o = ORDERS.find(x => x.id === t.dataset.fstart); if (o) studioFill(`Work order: ${o.text}. Read CLAUDE.md and STATUS.md first, stop at every approval gate, and show me what changed before committing.`); return; }
   if (t.dataset.fdone) { const o = ORDERS.find(x => x.id === t.dataset.fdone); const r = await jpost("/api/forge/orders", { action: o && o.done ? "undo" : "done", id: t.dataset.fdone }); if (r.ok) { ORDERS = r.orders; render(); } return; }
   if (t.dataset.fdel) { const r = await jpost("/api/forge/orders", { action: "remove", id: t.dataset.fdel }); if (r.ok) { ORDERS = r.orders; render(); } return; }
@@ -212,6 +225,8 @@ function steam(inward) {
   });
 }
 
+// move the Forge to another business (the Work on list, and the Switch panel in the Live bar)
+function switchTo(k) { if (!BIZ.some(x => x.key === k) || k === cur) return false; cur = k; store("pyrex.forge.biz", cur); CH = null; HUD().setFocus && HUD().setFocus(cur); render(); return true; }
 // a brief from another page (the Lantern): open the Forge on that folder with the brief in the talk bar; you press Send
 async function brief(key, text) { await open(key); setTimeout(() => studioFill(text), 400); }
-window.pyrexForge = { open, close, hideSilently, brief, isOpen: () => document.body.dataset.page === "forge" };
+window.pyrexForge = { open, close, hideSilently, brief, switchTo, list: () => BIZ.map(x => ({ key: x.key, name: x.name, stage: x.stage })), isOpen: () => document.body.dataset.page === "forge" };

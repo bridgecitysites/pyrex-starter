@@ -10,6 +10,7 @@ import { ensureCore } from "./core.mjs";
 import { keysFile } from "./keys.mjs";
 import { phoneStatus } from "./phone.mjs";
 import { which } from "./engine.mjs";
+import { lockFile } from "./selfupdate.mjs";
 import { voiceStatus } from "./voice.mjs";
 import { claudeLogsDir } from "./usage.mjs";
 import { available as termsAvailable } from "./terms.mjs";
@@ -38,6 +39,10 @@ export async function doctor(cfg, { bridgeUp = true } = {}) {
   add("Codex", codex ? "ok" : "warn", codex ? "found" : "not installed (optional)", codex ? "" : "Only needed for the Codex tab.");
   const git = which("git");
   add("Git", git ? "ok" : "bad", git ? (version(git) || "found") : "not found", git ? "" : "Install Git for Windows, then restart Pyrex.");
+  // a leftover lock file (Dec 10) stops every update, sync and commit in this folder with only "File exists"
+  { const lk = lockFile(ROOT); let age = 0; try { if (lk) age = Math.round((Date.now() - fs.statSync(lk).mtimeMs) / 60000); } catch {}
+    add("Git lock file in Pyrex's folder", !lk ? "ok" : age >= 2 ? "bad" : "warn", !lk ? "none" : `${path.basename(lk)} is there (${age} min old)`,
+      !lk ? "" : "Updates and syncs are blocked while it exists. If no git window or Claude Code is working in this folder, delete " + lk + " and try again."); }
 
   add("Bridge", bridgeUp ? "ok" : "bad", bridgeUp ? `answering on 127.0.0.1:${cfg.port}` : `not answering on 127.0.0.1:${cfg.port}`,
     bridgeUp ? "" : "Double-click Start Pyrex. If it still fails, read os\\logs\\bridge.log and os\\logs\\start.log.");
@@ -58,6 +63,17 @@ export async function doctor(cfg, { bridgeUp = true } = {}) {
   if (libFor.length) add("Skills library in each business", noLib.length ? "warn" : "ok",
     noLib.length ? `not connected to the skills library: ${noLib.join(", ")}` : `all ${libFor.length} cloned repos check it at session start`,
     noLib.length ? "Copy .claude/library-check.md and the Skills library section of CLAUDE.md from the library's templates/new-project/ into that repo (or ask Claude to connect it)." : "");
+
+  // hooks written for a Mac/Linux shell fail on Windows (Dec 10: "cat \"$CLAUDE_PROJECT_DIR/...\"" ran in PowerShell, where $CLAUDE_PROJECT_DIR is empty, so
+  // it looked for C:\.claude\library-check.md and no session ever printed the library reminder). A hook with args runs without any shell, so it works everywhere.
+  { const bad = [];
+    for (const k of present) { let d; try { d = JSON.parse(fs.readFileSync(path.join(repoDir(cfg, k), ".claude", "settings.json"), "utf8")); } catch { continue; }
+      for (const groups of Object.values(d.hooks || {})) for (const g of groups || []) for (const h of g.hooks || [])
+        if (h.type === "command" && !h.args && /\$CLAUDE_PROJECT_DIR|%CLAUDE_PROJECT_DIR%/.test(String(h.command || "")) && !/^\s*(powershell|pwsh)/i.test(String(h.command))) bad.push(k); }
+    const uniq = [...new Set(bad)];
+    add("Start-up hooks work on Windows", uniq.length && process.platform === "win32" ? "warn" : "ok",
+      uniq.length ? `${uniq.length} repo(s) use a shell-only hook${process.platform === "win32" ? "" : " (fine here, fails on Windows)"}: ${uniq.join(", ")}` : "no shell-only hooks",
+      uniq.length ? "Pull repos to get the fix (their .claude/settings.json hook now uses node with args, which needs no shell), or ask Claude to apply the library template's settings.json hook." : ""); }
 
   let skills = 0; try { skills = fs.readdirSync(path.join(ROOT, ".claude", "skills")).filter(n => fs.existsSync(path.join(ROOT, ".claude", "skills", n, "SKILL.md"))).length; } catch {}
   add("Skills", skills ? "ok" : "bad", `${skills} in .claude/skills`, skills ? "" : "The skills folder didn't arrive. In the Pyrex folder run: git pull (or re-run Install Pyrex and connect the folder to GitHub).");

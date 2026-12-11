@@ -5,6 +5,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { ROOT, VAULT, repoDir, isStarter, REPOS } from "./config.mjs";
 import { runHeadless, gitRun, ensureDir, today } from "./engine.mjs";
+import { whyText } from "./selfupdate.mjs";
 import { listSkills, invalidate, jobHistory } from "./state.mjs";
 
 export const jobs = new Map();
@@ -76,7 +77,7 @@ function execute(cfg, job) {
     `Use the "${job.skill}" skill from this project's .claude/skills folder.`,
     repoPath ? `The ${starter ? "project folder" : "business repo"} for this run is ${repoPath} (key: ${job.repo}).` : "",
     starter ? `Who the person is and the projects they follow are in vault/profile.json (each project's key, name, role template and linked folder in source.path; some have no folder and live in conversation only). Each project's board and money are in vault/books/<key>.json. Read the linked folders; never change them.`
-      : `The business repos are in ${ws}, one folder per key (hq, skills-library, websites, marketing, e-commerce, clipping, r-d, job-finder). Read them; never change them. job-finder is personal: commit counts only.`,
+      : `The business repos are in ${ws}, one folder per key (hq, skills-library, websites, marketing, e-commerce, clipping, r-d, 3d-model-house-tour, job-finder). Read them; never change them. job-finder is personal: commit counts only.`,
     job.args ? `Request: ${job.args}` : "",
     `When you finish, write your report as markdown to vault/${job.outputFile} (relative to this folder; overwrite it if it exists). You may write only inside vault/.`,
     "Real figures only: every number comes from a file or a source you read, with where it came from. Say plainly what you couldn't read.",
@@ -113,13 +114,16 @@ export function markFix(id, note) {
 }
 
 export function syncVault(message) {
-  const add = gitRun(ROOT, ["add", "vault"]);
-  if (!add.ok) return { ok: false, error: add.out };
-  const st = gitRun(ROOT, ["diff", "--cached", "--quiet"]);
+  const add = gitRun(ROOT, ["add", "--", "vault"]);
+  if (!add.ok) return { ok: false, error: whyText(add.out) };
+  const st = gitRun(ROOT, ["diff", "--cached", "--quiet", "--", "vault"]);
   if (st.ok) return { ok: true, note: "Nothing new in the vault." };
-  const c = gitRun(ROOT, ["commit", "-m", message || `pyrex: vault ${today()}`]);
-  if (!c.ok) return { ok: false, error: c.out };
+  const c = gitRun(ROOT, ["commit", "-m", message || `pyrex: vault ${today()}`, "--", "vault"]);   // vault files only: anything else staged stays as it is
+  if (!c.ok) return { ok: false, error: whyText(c.out) };
+  gitRun(ROOT, ["fetch", "-q", "origin", "main"]);
+  const rb = gitRun(ROOT, ["rebase", "-q", "origin/main"]);   // GitHub may have moved on: put the vault commit on top, or the push is refused and the copy drifts
+  if (!rb.ok) { gitRun(ROOT, ["rebase", "--abort"]); receipt({ kind: "vault-sync", ok: false }); return { ok: false, error: "Vault saved on this PC but not pushed: " + whyText(rb.out) }; }
   const p = gitRun(ROOT, ["push", "origin", "HEAD"]);
   receipt({ kind: "vault-sync", ok: p.ok });
-  return p.ok ? { ok: true } : { ok: false, error: p.out.slice(-800) };
+  return p.ok ? { ok: true } : { ok: false, error: whyText(p.out) };
 }

@@ -184,8 +184,9 @@ export function openTerminal(cfg, dir, title) {
 }
 
 export function gitRun(dir, args) {
-  const r = spawnSync("git", ["-C", dir, ...args], { encoding: "utf8", windowsHide: true });
-  return { ok: r.status === 0, out: (r.stdout || "") + (r.stderr || "") };
+  // a timeout and no prompts: a stalled GitHub or a credential question must not freeze the bridge (spawnSync blocks it)
+  const r = spawnSync("git", ["-C", dir, ...args], { encoding: "utf8", windowsHide: true, timeout: 120000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
+  return { ok: r.status === 0, out: (r.stdout || "") + (r.stderr || "") + (r.error && r.error.code === "ETIMEDOUT" ? " timed out" : "") };
 }
 
 export function ensureDir(p) { fs.mkdirSync(p, { recursive: true }); return p; }

@@ -8,6 +8,7 @@ body[data-page="forge"] .grid, body[data-page="forge"] .ws { display: none; }
 .fhead h2 span { color: var(--ember-t); letter-spacing: .08em; text-transform: none; font-size: 1.15rem; }
 .fhead p { margin: .3rem 0 0; color: var(--muted); max-width: 75ch; }
 .fbiz { display: flex; flex-direction: column; gap: .35rem; }
+.fnote { margin: .5rem 0 0; font-size: .78rem; line-height: 1.35; color: var(--muted); }
 .fbiz button { position: relative; text-align: left; display: flex; flex-direction: column; gap: .1rem; padding: .6rem .75rem; color: var(--text); cursor: pointer; background: rgba(6,9,13,.35); border: 1px solid rgba(126,166,201,.2); }
 .fbiz button:hover { border-color: rgba(160,200,235,.5); }
 .fbiz button[aria-current="true"] { border-color: var(--ember-t); box-shadow: inset 3px 0 0 var(--ember-t); background: rgba(200,16,46,.1); }

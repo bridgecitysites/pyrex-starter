@@ -2,7 +2,7 @@
 const NEEDS_RESTART = '<span class="hot">PYREX NEEDS A RESTART TO LOAD ITS UPDATE</span>  ·  double-click <b>Start Pyrex</b> (it replaces the old bridge by itself)';
 // every button that needs Pyrex's state says so plainly when it isn't there, instead of doing nothing
 const needS = (title) => { if (S) return false; modal(title, `<p>${NEEDS_RESTART}</p><p class="dim">The page is newer than the bridge running on this PC, so the bridge can't answer it yet.</p>`); return true; };
-const HUD_BUILD = "2026-12-09.9";   // must match the bridge's BUILD (server.mjs)
+const HUD_BUILD = "2026-12-10.6";   // must match the bridge's BUILD (server.mjs)
 const TOKEN = document.querySelector('meta[name="pyrex-token"]').content;
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -30,6 +30,10 @@ function tick() {
   $("#date").textContent = d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
 }
 setInterval(tick, 15000); tick();
+// is this copy of Pyrex behind GitHub? (Dec 10) The status line then offers "Update and restart"
+let UPD = null;
+async function checkUpd(fresh) { UPD = await jget("/api/pyrex/behind" + (fresh ? "?fresh" : "")).catch(() => null); }
+checkUpd(); setInterval(checkUpd, 30 * 60e3);
 
 // ---------- state ----------
 async function load(fresh = false) {
@@ -45,7 +49,7 @@ async function load(fresh = false) {
 
 const TIERTIP = { T0: "T0: reads only", T1: "T1: writes only in the vault", T2: "T2: changes plans or repos; waits for your Approve in Guarded mode", T3: "T3: Pyrex never runs it; it prepares and stops" };
 // the businesses by the names the owner uses (repo keys stay underneath)
-const BIZNAME = { websites: "Website creation", marketing: "Marketing agency", "e-commerce": "E-commerce", clipping: "Clipping", "r-d": "R&D", hq: "HQ", pyrex: "Pyrex itself", "skills-library": "Skills library" };
+const BIZNAME = { websites: "Website creation", marketing: "Marketing agency", "e-commerce": "E-commerce", clipping: "Clipping", "r-d": "R&D", "3d-model-house-tour": "3D House Tours", hq: "HQ", pyrex: "Pyrex itself", "skills-library": "Skills library" };
 // the starter edition names its person's own projects
 const bizName = (k) => (S && S.profile && (S.profile.projects.find(p => p.key === k) || {}).name) || (S && S.edition === "starter" ? (k === "pyrex" ? "Pyrex itself" : k) : BIZNAME[k] || k);
 // Focus: the business Pyrex is working on. New terminals open in its repo, business skills offer it first,
@@ -107,6 +111,9 @@ function render() {
   if (S.build !== HUD_BUILD) $("#statusline").innerHTML = `<span class="hot">PYREX WAS UPDATED · RESTART IT TO LOAD EVERYTHING</span>  ·  ` +
     (S.build ? `<button type="button" class="mini" data-restart>Restart Pyrex</button>` : `double-click <b>Stop Pyrex</b>, then <b>Start Pyrex</b>`);
 
+  if (UPD && UPD.behind > 0 && S.build === HUD_BUILD) $("#statusline").innerHTML += `  ·  <span class="hot">PYREX UPDATE READY (${UPD.behind} change${UPD.behind > 1 ? "s" : ""})</span> <button type="button" class="mini" data-pyupdate>Update and restart</button>`;
+  else if (UPD && UPD.behind > 0) $("#statusline").innerHTML += `  ·  <button type="button" class="mini" data-pyupdate>Update first</button>`;
+
   const sr = S.series || {}, tk = S.tokens || {};
   const diff = v.commits7 != null && sr.commitsPrev != null ? v.commits7 - sr.commitsPrev : null;
   const before = [...document.querySelectorAll("#vitals .vital b")].map(b => b.textContent);
@@ -141,7 +148,7 @@ function render() {
     `<button type="button" data-skill="${esc(s.name)}" data-scope="${esc(s.scope)}" data-label="${esc(s.label)}" title="${esc(s.description)}">${esc(s.label)} <small title="${esc(TIERTIP[s.risk] || s.risk)}">${esc(s.risk)}</small></button>`).join("") || '<span class="empty">No skills found in .claude/skills.</span>';
 
   const sel = $("#termrepo");
-  const order = ["pyrex", "websites", "marketing", "e-commerce", "clipping", "r-d", "hq", "skills-library"];
+  const order = ["pyrex", "websites", "marketing", "e-commerce", "clipping", "r-d", "3d-model-house-tour", "hq", "skills-library"];
   const present = S.repos.filter(r => r.present && r.key !== "job-finder").sort((a, b) => (order.indexOf(a.key) + 99) % 99 - (order.indexOf(b.key) + 99) % 99);
   sel.innerHTML = present.map(r => `<option value="${esc(r.key)}"${r.key === focus ? " selected" : ""}>${esc(bizName(r.key))}</option>`).join("");
   if (!present.some(r => r.key === focus) && present[0]) { focus = present[0].key; sel.value = focus; }
@@ -299,21 +306,23 @@ function meter(src) {
 function stopMeter() { if (meterStop) meterStop(); meterStop = null; window.pyrexLevel = 0; }
 // "switch to workstation", "open e-commerce", "main page": handled here, instantly, in either tab
 const NAV_BIZ = [[/e-?commerce|shop ?#?1|the (store|shop)/i, "e-commerce"], [/marketing|agency/i, "marketing"], [/web ?forge|websites?|website creation/i, "websites"],
-  [/clipping|clips/i, "clipping"], [/r ?(&|and) ?d\b|research/i, "r-d"], [/happy paws/i, "happy-paws"], [/ai influencer|influencer/i, "ai-influencer"]];
+  [/clipping|clips/i, "clipping"], [/3 ?d (house )?tours?|house tours?|virtual tours?|3d model house/i, "3d-model-house-tour"], [/r ?(&|and) ?d\b|research/i, "r-d"], [/happy paws/i, "happy-paws"], [/ai influencer|influencer/i, "ai-influencer"]];
 function navigate(text) {
   const t = String(text || "").trim().toLowerCase().replace(/[.!?]+$/, "");
   if (!window.pyrexWS) return false;
-  if (/^(go )?(back|home)$|\b(main page|main screen|home screen|(the )?hearth|back to (the )?main|close (the )?(workstation|watch ?fire|forge|amaterasu|brain|map|lantern|skill finder))\b/.test(t)) { if (window.pyrexLantern && window.pyrexLantern.isOpen()) { window.pyrexLantern.close(); return true; } if (window.pyrexForge && window.pyrexForge.isOpen()) window.pyrexForge.close(); else if (window.pyrexBrain && window.pyrexBrain.isOpen()) window.pyrexBrain.close(); else window.pyrexWS.close(); return true; }
-  if (/\b(amaterasu|ama ?terasu|black flame|(the |your )?brain|memory (map|graph)|knowledge (map|graph))\b/.test(t) && /\b(switch|open|go|show|take|pull|enter)\b|^(amaterasu|the brain)$/.test(t)) { if (window.pyrexBrain) window.pyrexBrain.open(); return true; }
+  // Dec 10: a long sentence that merely mentions "forge" or "go back" is a request, not a page change. Only short commands navigate (the Lantern's "find a skill for ..." below keeps its own longer pattern).
+  const shortCmd = t.split(/\s+/).length <= 8;
+  if (shortCmd && /^(go )?(back|home)$|\b(main page|main screen|home screen|(the )?hearth|back to (the )?main|close (the )?(workstation|watch ?fire|forge|amaterasu|brain|map|lantern|skill finder))\b/.test(t)) { if (window.pyrexLantern && window.pyrexLantern.isOpen()) { window.pyrexLantern.close(); return true; } if (window.pyrexForge && window.pyrexForge.isOpen()) window.pyrexForge.close(); else if (window.pyrexBrain && window.pyrexBrain.isOpen()) window.pyrexBrain.close(); else window.pyrexWS.close(); return true; }
+  if (shortCmd && /\b(amaterasu|ama ?terasu|black flame|(the |your )?brain|memory (map|graph)|knowledge (map|graph))\b/.test(t) && /\b(switch|open|go|show|take|pull|enter)\b|^(amaterasu|the brain)$/.test(t)) { if (window.pyrexBrain) window.pyrexBrain.open(); return true; }
   // the Lantern: "find a skill for product photos" opens it and searches; "open the lantern" just opens it
   { const f = /^(?:pyrex,? )?(?:can you )?(?:find|hunt for|look for|search for|get) (?:me )?(?:a |an |some )?(?:new )?(?:claude )?(?:skills?|plugins?|mcp(?: servers?)?|tools?) (?:for|to|that|which|about|on) (.{3,120})$/.exec(t) || /^(?:pyrex,? )?search (?:the )?(?:lantern|skills?) for (.{3,120})$/.exec(t);
     if (f && window.pyrexLantern) { window.pyrexLantern.open(f[1]); return true; } }
-  if (/\b(the )?lantern\b|\bskill ?finder\b/.test(t) && /\b(switch|open|go|show|take|pull|enter)\b|^(the )?(lantern|skill ?finder)$/.test(t)) { if (window.pyrexLantern) window.pyrexLantern.open(); return true; }
-  if (/\b(the )?forge\b|\bworkshop\b/.test(t) && /\b(switch|open|go|show|take|pull|enter)\b|^(the )?forge$/.test(t)) { if (window.pyrexForge) window.pyrexForge.open(); return true; }
-  const m = /^(?:pyrex,? )?(?:open|show( me)?|go to|switch to|take me to|pull up)\s+(?:the\s+)?(.+?)(?:\s+(?:tab|page|business))?$/.exec(t);
+  if (shortCmd && /\b(the )?lantern\b|\bskill ?finder\b/.test(t) && /\b(switch|open|go|show|take|pull|enter)\b|^(the )?(lantern|skill ?finder)$/.test(t)) { if (window.pyrexLantern) window.pyrexLantern.open(); return true; }
+  if (shortCmd && /\b(the )?forge\b|\bworkshop\b/.test(t) && /\b(switch|open|go|show|take|pull|enter)\b|^(the )?forge$/.test(t)) { if (window.pyrexForge) window.pyrexForge.open(); return true; }
+  const m = !shortCmd ? null : /^(?:pyrex,? )?(?:open|show( me)?|go to|switch to|take me to|pull up)\s+(?:the\s+)?(.+?)(?:\s+(?:tab|page|business))?$/.exec(t);
   if (m && S && S.profile) { for (const x of S.profile.projects) if (m[2].includes(x.name.toLowerCase())) { window.pyrexWS.open(x.key); return true; } }   // the starter edition's own projects
   else if (m) { for (const [re, key] of NAV_BIZ) if (re.test(m[2]) && !/workstation|watch ?fire/.test(m[2])) { window.pyrexWS.open(key); return true; } }
-  if (/\bwork ?station\b|\bwatch ?fire\b/.test(t) && /\b(switch|open|go|show|take|pull)\b|^(the )?(work ?station|watch ?fire)$/.test(t)) { window.pyrexWS.open(); return true; }
+  if (shortCmd && /\bwork ?station\b|\bwatch ?fire\b/.test(t) && /\b(switch|open|go|show|take|pull)\b|^(the )?(work ?station|watch ?fire)$/.test(t)) { window.pyrexWS.open(); return true; }
   return false;
 }
 async function ask(text, via = "typed") {
@@ -458,7 +467,7 @@ function libGroups(L, scope, label) {
 }
 // Browse all skills (owner, Dec 9: "cramped… I hate how much I have to keep scrolling"): a side rail picks what to look at (the
 // skills Pyrex can run, the core skills, or one business's library) and the right side shows only that. Set up is there for every business.
-const SKORDER = ["pyrex", "websites", "marketing", "e-commerce", "clipping", "r-d", "job-finder", "hq", "skills-library"];
+const SKORDER = ["pyrex", "websites", "marketing", "e-commerce", "clipping", "r-d", "3d-model-house-tour", "job-finder", "hq", "skills-library"];
 $("#browse").addEventListener("click", () => { if (needS("All skills")) return;
   modal("All skills", `<div class="skb"><nav class="skrail" aria-label="Skills"></nav><section class="skpane" aria-label="Skills list"><p class="dim skbody">Loading…</p></section></div>`);
   $("#modal").dataset.kind = "skills";
@@ -634,6 +643,13 @@ $("#doctor").addEventListener("click", async () => {
 // ---------- clicks ----------
 document.addEventListener("click", async (e) => {
   const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.pyupdate !== undefined) {
+    t.disabled = true; t.textContent = "Updating…";
+    const r = await jpost("/api/pyrex/update").catch(() => ({ ok: false, error: "The bridge didn't answer." }));
+    if (!r.ok) { t.disabled = false; t.textContent = "Update and restart"; addMsg(`Couldn't update Pyrex: ${r.error} Ask Claude Code in the Jarvis folder to sort it out.`, "pyrex"); return; }
+    UPD = null; t.textContent = "Restarting…"; const rr = await jpost("/api/restart").catch(() => ({}));
+    if (rr && rr.ok === false) addMsg("Updated. " + (rr.error || "Restart Pyrex to load it."), "pyrex"); return;
+  }
   if (t.dataset.restart !== undefined) { t.disabled = true; t.textContent = "Restarting…"; await jpost("/api/restart").catch(() => {}); return; }
   if (t.dataset.openlib !== undefined) { if ($("#modal").open) $("#modal").close(); if (window.pyrexWS) window.pyrexWS.open("library"); return; }
   if (t.dataset.open) return openFile(t.dataset.open);
@@ -658,7 +674,7 @@ document.addEventListener("click", async (e) => {
 // "Which business?" as cards to click (focus first), not a box to type a repo name into
 function pickBusiness(label) {
   return new Promise(resolve => {
-    const keys = ["websites", "marketing", "e-commerce", "clipping", "r-d", "hq"].filter(k => S.repos.some(r => r.key === k && r.present));
+    const keys = ["websites", "marketing", "e-commerce", "clipping", "r-d", "3d-model-house-tour", "hq"].filter(k => S.repos.some(r => r.key === k && r.present));
     keys.sort((a, b) => (b === focus) - (a === focus));
     const stage = (k) => { const b = (S.businesses || []).find(x => x.key === k); return b ? b.stage : (k === "hq" ? "every business at once" : ""); };
     modal(label, `<p>Which business?</p><div class="bizpick">${keys.map(k => `<button type="button" class="${k === focus ? "on" : ""}" data-pick="${esc(k)}"><b>${esc(bizName(k))}</b><small>${esc(stage(k) || "")}</small>${k === focus ? "<i>focus</i>" : ""}</button>`).join("")}</div>`);
@@ -1111,7 +1127,7 @@ $("#voiceset").addEventListener("click", async () => {
 $("#termext").addEventListener("click", async () => { const repo = $("#termrepo").value || "pyrex"; const r = await jpost("/api/terminal", { repo }); addMsg(r.ok ? `Opened Windows Terminal in ${repo}.` : r.error, "pyrex"); });
 $("#termtabs").addEventListener("click", (e) => { const c = e.target.closest("[data-close]"); if (c) { e.stopPropagation(); closeTab(c.dataset.close); } });
 window.addEventListener("resize", () => { const u = tabsUI.get(activeTab); if (u && !$("#termdrawer").hidden) fitTab(u); });
-$("#pull").addEventListener("click", async () => { const r = await jpost("/api/repos/pull"); addMsg("Pulled: " + Object.entries(r.out || {}).map(([k, ok]) => `${k} ${ok ? "✓" : "✕"}`).join(", "), "pyrex"); load(true); });
+$("#pull").addEventListener("click", async () => { const r = await jpost("/api/repos/pull"); addMsg("Pulled: " + Object.entries(r.out || {}).map(([k, ok]) => `${k} ${ok ? "✓" : "✕ (" + ((r.why || {})[k] || "didn't pull") + ")"}`).join(", "), "pyrex"); checkUpd(true); load(true); });
 $("#sync").addEventListener("click", async () => { const r = await jpost("/api/vault/sync"); addMsg(r.ok ? (r.note || "Vault pushed to GitHub.") : "Sync failed: " + r.error, "pyrex"); });
 $("#mode").addEventListener("click", async () => {
   if (needS("Mode")) return;

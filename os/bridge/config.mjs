@@ -19,7 +19,7 @@ const profileProjects = () => { try { return JSON.parse(fs.readFileSync(path.joi
 
 // The repos Pyrex follows. The array is changed in place (refreshRepos), so every module that imported it sees the change.
 // The owner's own Pyrex follows the Bridge City repos plus any new venture he builds with Pyrex (vault/profile.json, Dec 4).
-const OWNER_REPOS = ["hq", "skills-library", "websites", "marketing", "e-commerce", "clipping", "r-d", "job-finder"];
+const OWNER_REPOS = ["hq", "skills-library", "websites", "marketing", "e-commerce", "clipping", "r-d", "3d-model-house-tour", "job-finder"];
 const reposNow = () => isStarter() ? profileProjects().map(p => p.key) : [...OWNER_REPOS, ...profileProjects().map(p => p.key).filter(k => !OWNER_REPOS.includes(k))];
 export const REPOS = reposNow();
 export const OWNER_KEYS = OWNER_REPOS;

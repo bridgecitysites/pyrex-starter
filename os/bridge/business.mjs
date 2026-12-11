@@ -196,6 +196,36 @@ function clipping(dir) {
   };
 }
 
+function tours(dir) {
+  const st = read(path.join(dir, "STATUS.md")) || "";
+  const rows = Object.fromEntries(table(st).map(r => [strip(r.Item).toLowerCase(), r.State]));
+  const sc = rows.scoreboard || "";
+  const num = (re) => { const m = re.exec(sc); return m ? Number(m[1].replace(/,/g, "")) : null; };
+  const pk = readJSON(path.join(dir, "updates", "latest.json")) || {};
+  const phase = Number((/Phase\s+(\d)/i.exec(rows.stage || "") || [])[1] ?? 0);
+  const STAGES = ["Research and feasibility", "Pipeline build and self-test", "First paying client", "Repeatable delivery"];
+  // owner's open items: the numbered list, skipping struck-through ones
+  const items = ((st.split(/## Open items for the owner/)[1] || "").split(/\n## /)[0].split(/\r?\n/)
+    .map(l => /^\d+\.\s+(.*)/.exec(l)).filter(Boolean).map(m => m[1])).filter(t => !/^~~/.test(t.trim()));
+  const decisions = items.map(t => ({ q: strip(t).split(/[:.]\s/)[0].slice(0, 110), detail: strip(t).slice(0, 260) }));
+  // the free toolkit (docs/free-toolkit.md): one row per route
+  const tk = table(read(path.join(dir, "docs", "free-toolkit.md")) || "", "## The table").filter(r => r.Gap)
+    .map(r => ({ gap: r.Gap, route: r["Free route"], cost: r.Cost, status: r.Status, evidence: r.Evidence }));
+  const ready = tk.filter(r => /^ready/i.test(r.status)).length;
+  const hold = tk.filter(r => /^(hold|needs)/i.test(r.status)).length;
+  return {
+    kpis: [kpi("Tours delivered", num(/(\d+)\s+tours? delivered/i), "STATUS.md"), kpi("Clients contacted", num(/(\d+)\s+clients? contacted/i), "STATUS.md"),
+      kpi("Earned", num(/\$([\d,.]+)\s+earned/i) != null ? "$" + num(/\$([\d,.]+)\s+earned/i) : null, "STATUS.md"),
+      kpi("Spent", num(/\$([\d,.]+)\s+spent/i) != null ? "$" + num(/\$([\d,.]+)\s+spent/i) : null, "STATUS.md"),
+      kpi("Free routes ready to try", tk.length ? ready : null, "docs/free-toolkit.md"), kpi("Routes needing a test or your OK", tk.length ? hold : null, "docs/free-toolkit.md", { hot: hold > 0 }),
+      kpi("Waiting on you", items.length || null, "STATUS.md open items", { hot: items.length > 0 })],
+    pipeline: { kind: "milestone", source: "CLAUDE.md stages and STATUS.md", stages: STAGES.map((n, i) => ({ name: n, done: i < phase, current: i === phase, note: "" })) },
+    decisions, state: rows, toolkit: tk, clients: [], campaigns: [],
+    packet: pk.scoreboard || null,
+    docs: [{ path: "3D Model House Tour.md", title: "3D Model House Tour (start here)" }, ...docsList(dir, ["docs", "pipeline"])].filter(d => fs.existsSync(path.join(dir, d.path))),
+  };
+}
+
 function rnd(dir) {
   const ideas = table(read(path.join(dir, "ventures", "ideas.md")) || "").map(r => ({ id: r.ID, idea: (r.Idea || "").slice(0, 160), status: ((/^(\w+)/.exec(r.Status || "") || [])[1] || "New"), note: (r.Status || "").slice(0, 160), score: r.Score }));
   const watch = table(read(path.join(dir, "radar", "watchlist.md")) || "", "## Candidates").map(r => ({ id: r.ID, name: (r["Product or trend"] || "").slice(0, 140), score: r.Score, status: r.Status }));
@@ -227,6 +257,7 @@ const DEFS = [
   { key: "marketing", name: "Marketing agency", sub: "ads and content for local businesses", model: "AgencyAnalytics", read: marketing },
   { key: "websites", name: "Website creation", sub: "Web Forge · sites for Saskatoon businesses", model: "Pipedrive and Moxie", read: webforge },
   { key: "clipping", name: "Clipping", sub: "GTA 6 clips first", model: "YouTube Studio and Content Rewards", read: clipping },
+  { key: "3d-model-house-tour", name: "3D House Tours", sub: "virtual tours for Saskatoon listings", model: "Matterport and Giraffe360", read: tours },
   { key: "r-d", name: "R&D", sub: "research for every business", model: "a research board", read: rnd },
   { key: "happy-paws", name: "Happy Paws", sub: "mobile dog gym", planned: "happy-paws-map.md" },
   { key: "ai-influencer", name: "AI influencer", sub: "an AI persona, labelled as AI", planned: "ai-influencer-map.md" },

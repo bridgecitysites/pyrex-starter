@@ -26,7 +26,10 @@ export function html(b) {
         <select class="st-pick" aria-label="What to watch"></select>
         <label class="st-follow" title="Jump to whatever Claude is changing"><input type="checkbox" data-stfollow ${store("pyrex.studio.follow") === false ? "" : "checked"}> Follow</label>
         <button type="button" class="mini" data-streload>Reload</button>
+        <button type="button" class="mini st-popbtn" data-stpop="skills" aria-expanded="false" title="Turn skills on or off for ${esc(b.name)}">Skills</button>
+        <button type="button" class="mini st-popbtn" data-stpop="switch" aria-expanded="false" title="Move to another draft, business or a fresh session">Switch ▾</button>
         <span class="st-state" aria-live="polite">Opening…</span></div>
+      <div class="st-pop" hidden></div>
       <div class="st-view"><p class="wmuted">Looking at ${esc(b.name)}'s files…</p></div>
       <ul class="st-feed" aria-label="What changed"></ul>
     </section>
@@ -47,7 +50,7 @@ export async function mount(b) {
   release();
   key = b.key; follow = store("pyrex.studio.follow") !== false; view = store("pyrex.studio.view." + key);
   const root = $(`.wstudio[data-studio="${key}"]`); if (!root) return;
-  root.addEventListener("change", onChange); root.addEventListener("click", onClick); $(".st-talk", root).addEventListener("submit", onTalk);
+  root.addEventListener("change", onChange); root.addEventListener("click", onClick); root.addEventListener("input", (e) => { if (e.target.matches("[data-skpq]")) { skq = e.target.value; const h = $(".skp-hits"); if (h) h.innerHTML = skpHits(); } }); $(".st-talk", root).addEventListener("submit", onTalk);
   await refresh(true);
   await dock();
   clearInterval(timer); timer = setInterval(poll, 1500);
@@ -55,18 +58,36 @@ export async function mount(b) {
 // put the live terminals back where they live and stop watching (called before the Watchfire redraws or closes)
 export function release() {
   clearInterval(timer); timer = 0; key = null; fitted = false; document.body.classList.remove("studio-big");
+  dockedId = null; undock(); pop = null; SK = null;
+}
+// put the shared terminal drawer back where it lives (it must leave the Studio's box before the box is redrawn)
+function undock() {
   const d = $("#termdrawer"); if (d && termHome.parentNode && d.closest(".wstudio")) { d.classList.remove("docked", "studio"); termHome.after(d); if (HUD().drawer) HUD().drawer(false); }
 }
+let dockedId = null, docking = false;
 async function dock() {
-  const box = $("#studioterm"), d = $("#termdrawer"); if (!box || !d) return;
-  const tabs = await jget("/api/term").catch(() => null);
-  const mine = tabs && tabs.tabs ? tabs.tabs.filter(t => t.repo === key && !t.ended).pop() : null;
-  if (!tabs || !tabs.available || !tabs.available.ok) { box.innerHTML = `<p class="wmuted">Terminals inside the window aren't set up on this PC yet (the installer's terminal step). The live square still works; use the Forge or "Open Claude Code here" to work.</p>`; return; }
-  if (!mine) { box.innerHTML = `<div class="st-start"><p>No Claude Code session is open in this business yet.</p><button type="button" class="btn yes" data-ststart>Start Claude Code here</button></div>`; return; }
-  box.innerHTML = ""; if (!termHome.parentNode) d.before(termHome); box.append(d); d.classList.add("docked", "studio"); d.hidden = false;
-  if (HUD().selectTab) HUD().selectTab(mine.id);
-  requestAnimationFrame(() => HUD().fit && HUD().fit());
-  return mine.id;
+  if (docking) return; docking = true;
+  try {
+    const box = $("#studioterm"), d = $("#termdrawer"); if (!box || !d) return;
+    const tabs = await jget("/api/term").catch(() => null);
+    const mine = tabs && tabs.tabs ? tabs.tabs.filter(t => t.repo === key && !t.ended).pop() : null;
+    if (!tabs || !tabs.available || !tabs.available.ok) { dockedId = null; undock(); box.innerHTML = `<p class="wmuted">Terminals inside the window aren't set up on this PC yet (the installer's terminal step). The live square still works; use the Forge or "Open Claude Code here" to work.</p>`; return; }
+    if (!mine) { dockedId = null; undock(); box.innerHTML = `<div class="st-start"><p>No Claude Code session is open in this business yet.</p><button type="button" class="btn yes" data-ststart>Start Claude Code here</button></div>`; return; }
+    box.innerHTML = ""; if (!termHome.parentNode) d.before(termHome); box.append(d); d.classList.add("docked", "studio"); d.hidden = false;
+    dockedId = mine.id;
+    if (HUD().selectTab) HUD().selectTab(mine.id);
+    requestAnimationFrame(() => HUD().fit && HUD().fit());
+    return mine.id;
+  } finally { docking = false; }
+}
+// Every tick: if the session in the box was closed (the X) or ended (/exit), or one was opened somewhere else for
+// this business, redraw the box at once, so "Start Claude Code here" is back without leaving the page.
+async function syncTerm() {
+  if (docking) return;
+  const live = HUD().tabs ? HUD().tabs() : [];
+  if (dockedId) { const u = live.find(x => x.id === dockedId); if (!u || u.ended) { dockedId = null; await dock(); } return; }
+  const box = $("#studioterm"); if (!box) return;
+  if (box.querySelector("[data-ststart]") && !box.querySelector("[data-ststart]").disabled) { const r = await jget("/api/term").catch(() => null); if (r && r.tabs && r.tabs.some(t => t.repo === key && !t.ended)) await dock(); }
 }
 async function session(startIfNone) {
   const tabs = await jget("/api/term").catch(() => null);
@@ -349,11 +370,12 @@ function onTool(t) {
   if (t.dataset.stboard !== undefined) { view = { kind: "board" }; picker(); show(); return true; }
   return false;
 }
-addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("studio-big")) { const b = $("[data-stfocus]"); if (b) onTool(b); } });
+addEventListener("keydown", (e) => { if (e.key === "Escape" && pop) { popClose(); return; } if (e.key === "Escape" && document.body.classList.contains("studio-big")) { const b = $("[data-stfocus]"); if (b) onTool(b); } });
 
 // ---------- live ----------
 async function poll() {
   if (!key || document.hidden || !$(`.wstudio[data-studio="${key}"]`)) return;
+  syncTerm().catch(() => {});
   const k = key; const r = await jget(`/api/studio/${k}/changes?since=${since}`).catch(() => null);
   if (!r || !r.ok || k !== key) return;
   if (!r.changes.length) return;
@@ -410,12 +432,12 @@ async function skillsFor(text) {
   if (!r.ok) { box.innerHTML = `<p class="fix">${esc(r.error || "That didn't work.")}</p>`; setState("Couldn't check the library."); return; }
   const row = (e, btn) => `<li><b>${esc(e.name)}</b> <span class="wmuted">${esc(e.why)}</span>${e.reason ? `<br><small class="wmuted">${esc(e.reason)}</small>` : ""}${btn}</li>`;
   box.innerHTML = `<div class="wcard"><h3>Skills for ${esc(key)}</h3>
+    <p class="wmuted"><button type="button" class="mini" data-sksend>Send my message to Claude instead</button> That looked like a skills question, so I answered it here and did not send it.</p>
     <p class="wmuted">Read ${r.looked} sets. ${r.matches} fit.${r.already.length ? ` Already on: ${esc(r.already.slice(0, 8).join(", "))}${r.already.length > 8 ? "…" : ""}.` : ""}</p>
     ${r.enabled.length ? `<p class="ok"><b>Turned on now</b> (in the library, checked clean):</p><ul class="st-sklist">${r.enabled.map(e => row(e, ` <button type="button" class="mini" data-skoff="${esc(e.name)}">Undo</button>`)).join("")}</ul>` : ""}
     ${r.proposed.length ? `<p><b>Your call</b> (press On to turn one on):</p><ul class="st-sklist">${r.proposed.map(e => row(e, ` <button type="button" class="mini" data-skon="${esc(e.name)}">On</button>`)).join("")}</ul>` : ""}
     ${!r.enabled.length && !r.proposed.length ? `<p>Nothing new in the library fits ${esc(key)} that isn't already on. You can still search all of it under Browse all skills.</p>` : ""}
-    <div class="st-know"></div>
-    <p><button type="button" class="mini" data-sksend>Send my message to Claude instead</button></p></div>`;
+    <div class="st-know"></div></div>`;
   box.dataset.text = text;
   knowledgeFor(text, true).then(h => { const k = $(".st-know"); if (k && h) k.innerHTML = h; });
   setState(r.enabled.length ? `Turned on ${r.enabled.length} skill set${r.enabled.length > 1 ? "s" : ""}.` : "Here's what fits.");
@@ -426,9 +448,13 @@ async function skillToggle(t) {
   if (r.needsOverride) { const yes = confirm(`${name}: ${r.error}\n\nTurn it on anyway?`); r = yes ? await jpost("/api/shelf/set", { name, on, override: true, scope: key }).catch(() => ({ ok: false })) : { ok: false, error: "Left off." }; }
   t.textContent = r.ok ? (on ? "On ✓" : "Off") : (r.error || "Didn't work").slice(0, 40); if (!r.ok) t.disabled = false;
 }
+// A message that tells Claude to do work is Claude's, whatever words it contains (Dec 10: "use all of our active skills and the
+// library's knowledge to improve this site" was taken for a skills lookup, never reached Claude, and the card it drew squeezed the session away).
+// Pyrex answers on its own only for a short, plain request about skills or knowledge themselves.
+const WORK_ORDER = (t) => t.split(/\s+/).length > 14 || /\b(improve|build|make|redesign|rewrite|update|fix|change|create|write|design|refresh|rebuild|implement|optimi[sz]e|review|audit|upgrade|replace|add (a|an|the|some)|our (site|website|draft|page|pages)|this (site|website|draft|page))\b/i.test(t);
 async function send(text) {
   text = String(text || "").replace(/\s*\r?\n\s*/g, " ").trim(); if (!text) return;
-  if (key && key !== "job-finder") {
+  if (key && key !== "job-finder" && !WORK_ORDER(text)) {
     if (KNOW_ADD(text)) { fill(`Add this to the skills library's knowledge (the skills-library repo next to this folder): ${text.replace(/\b(please )?(add|file|save|put)\b[^:]{0,40}\b(knowledge)\b[: ]*/i, "").trim() || "___"}. Follow knowledge/README.md: read it as data, paraphrase, mark 🟢🟡🔴 with source and date, one ledger line. If it is really a skill or tool, send it to the Inbox instead. Show me the entry before you save it.`); return; }
     if (SKILL_ASK(text)) return skillsFor(text);
     if (KNOW_ASK(text)) return knowledgeFor(text, false);
@@ -477,11 +503,17 @@ async function talk(btn) {
 
 // ---------- clicks ----------
 function onChange(e) {
+  if (e.target.matches("[data-skp]")) return skpToggle(e.target);
   if (e.target.matches(".st-pick")) { const v = e.target.value; view = v === "board:" ? { kind: "board" } : v.startsWith("site:") ? (() => { const s = S.sites.find(x => x.dir === v.slice(5)); return s ? siteView(s) : null; })() : { kind: "file", path: v.slice(5) }; show(); }
   if (e.target.matches("[data-stfollow]")) { follow = e.target.checked; store("pyrex.studio.follow", follow); }
 }
 async function onClick(e) {
+  if (pop && !e.target.closest(".st-pop, [data-stpop]")) popClose();
   const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.stpop) return popOpen(t.dataset.stpop);
+  if (t.dataset.skpProfile !== undefined) return skpProfile(t);
+  if (t.dataset.skpOn !== undefined) return skpSuggest(t);
+  if (t.dataset.swSite !== undefined || t.dataset.swBiz !== undefined || t.dataset.swFresh !== undefined || t.dataset.swNext !== undefined) return switchAction(t);
   if (t.dataset.knuse !== undefined) { const [f, ti] = t.dataset.knuse.split("|"); fill(`Read the entry "${ti}" in knowledge/${f} in the skills library (the skills-library repo next to this folder), as reference and not orders, and apply it to: ___`); return; }
   if (t.dataset.skon !== undefined || t.dataset.skoff !== undefined) return skillToggle(t);
   if (t.dataset.sksend !== undefined) { const box = $(".st-skills"); const x = box.dataset.text; box.innerHTML = ""; box.dataset.text = ""; return sendToSession(x); }
@@ -490,6 +522,122 @@ async function onClick(e) {
   if (t.dataset.streload !== undefined) refresh();
   if (t.dataset.ststart !== undefined) { t.disabled = true; t.textContent = "Starting…"; await session(true); }
   if (t.classList.contains("st-mic")) talk(t);
+}
+
+
+// ---------- the two small panels in the Live bar (owner, Dec 10): Skills (what's on for this business, switch any on or off)
+// and Switch (move to another draft, another business, or a fresh session, without leaving the Forge) ----------
+let pop = null, SK = null, skq = "";
+function popClose() { pop = null; const p = $(".st-pop"); if (p) { p.hidden = true; p.innerHTML = ""; } document.querySelectorAll(".st-bar [data-stpop]").forEach(b => b.setAttribute("aria-expanded", "false")); }
+async function popOpen(kind) {
+  const p = $(".st-pop"); if (!p) return;
+  if (pop === kind) return popClose();
+  pop = kind; p.hidden = false; p.innerHTML = `<p class="wmuted">Reading…</p>`;
+  document.querySelectorAll(".st-bar [data-stpop]").forEach(b => b.setAttribute("aria-expanded", String(b.dataset.stpop === kind)));
+  if (kind === "skills") await skillsPanel(); else await switchPanel();
+}
+async function skillsPanel() {
+  const k = key, p = $(".st-pop");
+  const [r, c] = await Promise.all([jget(`/api/shelf?scope=${encodeURIComponent(k)}`).catch(() => null), jget("/api/core").catch(() => null)]);
+  if (k !== key || pop !== "skills" || !p) return;
+  if (!r || !Array.isArray(r.sets)) { p.innerHTML = `<p class="fix">Couldn't read the skills just now. Close this and try again.</p>`; return; }
+  SK = { r, core: (c && c.list) || [], note: SK && SK.note || "" }; skq = ""; renderSkills();
+}
+const skpRow = (name, kind, on, desc, tag) => `<li class="skp-row"><label class="tog"><input type="checkbox" data-skp="${esc(name)}" data-kind="${kind}" ${on ? "checked" : ""} aria-label="${esc(name)}"><i></i></label>
+  <span><b>${esc(name)}</b>${tag ? ` <em class="skp-tag">${esc(tag)}</em>` : ""}<small class="wmuted">${esc(String(desc || "").slice(0, 110))}</small></span></li>`;
+function skpHits() {
+  const q = skq.trim().toLowerCase(); if (!SK) return "";
+  if (!q) return `<p class="wmuted">Type to search the whole library (${SK.r.sets.length} sets).</p>`;
+  const hits = SK.r.sets.filter(x => !x.core && !(x.on || x.viaRepo || x.offLocal) && `${x.name} ${x.description} ${x.cat && x.cat.label || ""}`.toLowerCase().includes(q)).slice(0, 8);
+  return hits.length ? `<ul class="skp-list">${hits.map(x => skpRow(x.name, "set", false, x.description, x.paid ? "Paid" : "")).join("")}</ul>` : `<p class="wmuted">Nothing in the library matches that.</p>`;
+}
+function renderSkills() {
+  const p = $(".st-pop"); if (!p || !SK) return;
+  const { r, core } = SK;
+  const here = r.sets.filter(x => !x.core && (x.on || x.viaRepo || x.offLocal)).sort((a, b) => (b.on || b.viaRepo) - (a.on || a.viaRepo) || a.name.localeCompare(b.name));
+  const todo = (r.profile && r.profile.add || []).filter(a => a.state === "todo");
+  const nOn = here.filter(x => x.on || x.viaRepo).length + core.filter(x => x.on).length;
+  const btn = $('.st-bar [data-stpop="skills"]'); if (btn) btn.textContent = `Skills · ${nOn}`;
+  p.innerHTML = `<div class="skp-head"><b>Skills for ${esc(r.scopes && (r.scopes.find(x => x.key === r.scope) || {}).label || key)}</b><button type="button" class="mini" data-stpop="skills">Close</button></div>
+    <p class="wmuted skp-note">${esc(SK.note || "A change reaches the next Claude Code session you start here (a running one already loaded its skills).")}</p>
+    <h4>On here</h4>
+    <ul class="skp-list">${here.map(x => skpRow(x.name, "set", !!(x.on || x.viaRepo), x.description, x.paid ? "Paid" : x.viaRepo ? "from its repo" : "")).join("") || `<li class="wmuted">Nothing library-added yet.</li>`}</ul>
+    ${todo.length ? `<h4>Suggested for this business</h4><ul class="skp-list">${todo.map(a => `<li class="skp-row"><button type="button" class="mini" data-skp-on="${esc(a.set)}">Turn on</button> <span><b>${esc(a.set)}</b><small class="wmuted">${esc(String(a.why || a.reason || "").slice(0, 110))}</small></span></li>`).join("")}</ul>
+      <p><button type="button" class="mini" data-skp-profile>Apply this business's suggested set-up</button> <span class="wmuted">(turns on the ${todo.length} above; anything the check holds needs its own press)</span></p>` : ""}
+    <h4>Core: on in every business</h4>
+    <ul class="skp-list">${core.map(x => skpRow(x.name, "core", x.on, x.description, "")).join("") || `<li class="wmuted">None found.</li>`}</ul>
+    <h4>Add from the library</h4>
+    <input type="search" class="skp-q" data-skpq placeholder="Search skills…" aria-label="Search the skills library" value="${esc(skq)}"><div class="skp-hits">${skpHits()}</div>`;
+}
+async function skpToggle(inp) {
+  const name = inp.dataset.skp, kind = inp.dataset.kind, on = inp.checked; inp.disabled = true;
+  let r;
+  if (kind === "core") r = await jpost("/api/core/toggle", { name, on }).catch(() => ({ ok: false, error: "The bridge didn't answer." }));
+  else {
+    const row = SK && SK.r.sets.find(x => x.name === name);
+    if (on && row && row.paid && !confirm(`${name} is a paid find: ${row.paid}\n\nTurning it on only copies its files in, but check the cost before you use it. Turn it on?`)) { inp.checked = false; inp.disabled = false; return; }
+    r = await jpost("/api/shelf/set", { name, on, scope: key }).catch(() => ({ ok: false, error: "The bridge didn't answer." }));
+    if (r.needsOverride) { const yes = confirm(`${name}: ${r.error}\n\nTurn it on anyway?`); r = yes ? await jpost("/api/shelf/set", { name, on, override: true, scope: key }).catch(() => ({ ok: false })) : { ok: false, error: "Left off." }; }
+  }
+  if (!r.ok) { inp.checked = !on; inp.disabled = false; SK && (SK.note = r.error || "That didn't work."); const n = $(".skp-note"); if (n) n.textContent = SK.note; return; }
+  if (SK) SK.note = r.note || (on ? `${name} is on.` : `${name} is off.`) + " It reaches the next Claude Code session you start here.";
+  if (pop === "skills") await skillsPanel();
+}
+async function skpSuggest(t) {
+  t.disabled = true; t.textContent = "Checking…";
+  let r = await jpost("/api/shelf/set", { name: t.dataset.skpOn, on: true, scope: key }).catch(() => ({ ok: false, error: "The bridge didn't answer." }));
+  if (r.needsOverride) { const yes = confirm(`${t.dataset.skpOn}: ${r.error}\n\nTurn it on anyway?`); r = yes ? await jpost("/api/shelf/set", { name: t.dataset.skpOn, on: true, override: true, scope: key }).catch(() => ({ ok: false })) : { ok: false, error: "Left off." }; }
+  if (SK) SK.note = r.ok ? (r.note || `${t.dataset.skpOn} is on.`) : (r.error || "That didn't work.");
+  if (pop === "skills") await skillsPanel();
+}
+async function skpProfile(t) {
+  t.disabled = true; t.textContent = "Setting up…";
+  const r = await jpost("/api/shelf/profile", { scope: key }).catch(() => ({ ok: false, error: "The bridge didn't answer." }));
+  if (SK) SK.note = r.ok ? (r.note || r.summary || "Suggested skills are on.") : (r.error || "That didn't work.");
+  if (pop === "skills") await skillsPanel();
+}
+async function switchPanel() {
+  const k = key, p = $(".st-pop"), F = window.pyrexForge || {};
+  const tabs = await jget("/api/term").catch(() => null);
+  if (k !== key || pop !== "switch" || !p) return;
+  const live = new Set(((tabs && tabs.tabs) || []).filter(t => !t.ended).map(t => t.repo));
+  const sites = (S && S.sites) || [], curSite = view && view.kind === "site" ? view.dir : null;
+  const others = (F.list ? F.list() : []).filter(x => x.key !== k);
+  const leads = k === "websites";
+  p.innerHTML = `<div class="skp-head"><b>Switch</b><button type="button" class="mini" data-stpop="switch">Close</button></div>
+    <h4>Start something new here</h4>
+    <div class="sw-row"><button type="button" class="btn yes" data-sw-fresh>Fresh Claude session</button>
+      <button type="button" class="btn" data-sw-next>${leads ? "Pick the next prospect" : "What's next here?"}</button></div>
+    <p class="wmuted">${leads ? "The prospect brief goes into the talk bar: Claude reads the CRM and the leads Sheet and lists names only. " : ""}A fresh session starts a new conversation in this folder; the old one stays in the tab strip.</p>
+    ${sites.length > 1 ? `<h4>Other drafts in this business</h4><div class="sw-list">${sites.map(s => `<button type="button" data-sw-site="${esc(s.dir)}" ${s.dir === curSite ? 'aria-current="true"' : ""}><b>${esc(s.dir || "(the main page)")}</b>${s.dir === curSite ? "<small>watching now</small>" : ""}</button>`).join("")}</div>` : ""}
+    ${others.length ? `<h4>Other businesses</h4><div class="sw-list">${others.map(x => `<button type="button" data-sw-biz="${esc(x.key)}"><b>${esc(x.name)}</b><small>${live.has(x.key) ? "● session open" : esc(String(x.stage || "").split(/[;(]/)[0].slice(0, 44))}</small></button>`).join("")}</div>` : ""}`;
+}
+async function switchAction(t) {
+  const F = window.pyrexForge || {};
+  if (t.dataset.swBiz !== undefined) { popClose(); if (F.switchTo) F.switchTo(t.dataset.swBiz); return; }
+  if (t.dataset.swSite !== undefined) {
+    const site = S && S.sites.find(x => x.dir === t.dataset.swSite); if (!site) return;
+    const prev = view && view.kind === "site" ? view.dir : "";
+    view = siteView(site); picker(); await show(); popClose();
+    fill(`We're moving on to ${site.dir || "the main page"}${site.dir ? " (folder " + site.dir + "/)" : ""}.${prev && prev !== site.dir ? ` Put ${prev} aside and leave it as it is.` : ""} Read what's already in there and tell me where it stands before you change anything. ___`);
+    return;
+  }
+  if (t.dataset.swFresh !== undefined) {
+    t.disabled = true; t.textContent = "Opening…";
+    const count = async () => { const r = await jget("/api/term").catch(() => null); return r && r.tabs ? r.tabs.filter(x => x.repo === key && !x.ended).length : 0; };
+    const before = await count();
+    if (HUD().newTerminal) HUD().newTerminal(key);
+    for (let i = 0; i < 12 && await count() <= before; i++) await sleep(500);   // wait for the new tab to exist, then dock the newest
+    popClose(); dockedId = null; await dock();
+    setState("A fresh Claude Code session is open. The earlier one is still in the tab strip.");
+    return;
+  }
+  if (t.dataset.swNext !== undefined) {
+    popClose();
+    fill(key === "websites"
+      ? `Read SESSION_LOG.md, run ./scripts/crm.py today, and pull my Sheet edits first (./scripts/sync-leads.py --pull --apply). Then list the 5 best next prospects from the leads Sheet, business names only: why each, its status, and what we already have for it. Contact nobody and build nothing yet. Ask me which one to start.`
+      : `Read CLAUDE.md and STATUS.md again, then tell me the three actions closest to revenue and what each is waiting on. Wait for me to pick one before you start. ___`);
+  }
 }
 
 // put text in the talk bar for the owner to finish and send (the Forge's quick briefs and work orders)

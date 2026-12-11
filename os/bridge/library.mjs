@@ -8,7 +8,7 @@ import { repoDir, ROOT } from "./config.mjs";
 import { skills } from "./business.mjs";
 
 const SECTIONS = { "Approved": "approved", "In use by projects": "inuse", "Inbox": "inbox", "Tools and services": "tools", "Software we own": "software", "Skipped": "skipped" };
-const USERS = [["pyrex", "Pyrex"], ["websites", "Website creation"], ["marketing", "Marketing agency"], ["e-commerce", "E-commerce"], ["clipping", "Clipping"], ["r-d", "R&D"], ["hq", "HQ"]];
+const USERS = [["pyrex", "Pyrex"], ["websites", "Website creation"], ["marketing", "Marketing agency"], ["e-commerce", "E-commerce"], ["clipping", "Clipping"], ["r-d", "R&D"], ["3d-model-house-tour", "3D House Tours"], ["hq", "HQ"]];
 const strip = (s) => String(s || "").replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1").replace(/`/g, "").replace(/\*\*/g, "").trim();
 const link = (s) => { const m = /\]\((https?:[^)\s]+)\)/.exec(String(s || "")); return m ? m[1] : ""; };
 const key = (s) => strip(s).toLowerCase().replace(/\s*\(.*?\)\s*/g, " ").replace(/@.*$/, "").trim().replace(/\s+/g, "-");

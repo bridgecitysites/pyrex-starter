@@ -12,6 +12,7 @@ import { TEMPLATES } from "./templates.mjs";
 import * as builder from "./builder.mjs";
 
 const REPO_WORDS = [
+  [/\b3d\b|\bhouse ?tours?\b|\bvirtual tours?\b|\blisting tours?\b|\bsplats?\b/i, "3d-model-house-tour"],
   [/\bweb ?forge\b|\bwebsites?\b/i, "websites"], [/\bmarketing\b|\bagency\b/i, "marketing"], [/\be-?commerce\b|\bshop( ?#?1)?\b|\bstore\b/i, "e-commerce"],
   [/\bclipping\b|\bclips?\b/i, "clipping"], [/\br ?(&|and)? ?d\b|\brnd\b|research and development/i, "r-d"], [/\bhq\b|head ?quarters/i, "hq"],
   [/\b(skills )?library\b/i, "skills-library"], [/\bjarvis\b|\bpyrex\b/i, "pyrex"], [/\bjob[- ]?finder\b|\bjob (search|hunt)\b/i, "job-finder"]
@@ -30,8 +31,9 @@ const BOOKS_SCHEMA = `marketing: stages Lead, Discovery call, Proposal sent, Won
 websites: stages Discovery, Proposal, Deposit paid, Building, Review, Launched, Care plan; fields name, package, value (build price), care (care plan per month), next, nextDate; money in Build deposit, Build balance, Care plan, Hosting, Add-on, Other; out Hosting, Domains, Software, Ads, Contractors, Other
 e-commerce: stages Idea, Sample ordered, Sample received, Approved, Live, Dropped; fields name, store, supplier, cost, price, next, nextDate; money in Sales; out Product cost, Ad spend, Payment fees, Shipping, Refunds, Apps and tools, Other (money items may carry "store")
 clipping: stages Found, Applied, Accepted, Posting, Paid out, Ended; fields name, platform, rate (dollars per 1000 views), views, next, nextDate; money in Campaign payout, Ad revenue, Other; out Tools, Other
-r-d: stages Idea, Testing, Result in, Adopted, Dropped; fields name, business, next, nextDate`;
-const BIZ_OK = { includes: (k) => isStarter() ? REPOS.includes(k) : ["websites", "marketing", "e-commerce", "clipping", "r-d"].includes(k) };
+r-d: stages Idea, Testing, Result in, Adopted, Dropped; fields name, business, next, nextDate
+3d-model-house-tour: stages Inquiry, Quoted, Capture booked, Captured, Building, In review, Delivered, Paid; fields name (a listing label, never a street address), tier (guided capture or photos only), value (tour price), addons (floor plan, staging, sky fix, flythrough), next, nextDate; money in Tour fee, Add-on, Rush fee, Other; out Capture app, Compute, Hosting, Tools, Other`;
+const BIZ_OK = { includes: (k) => isStarter() ? REPOS.includes(k) : ["websites", "marketing", "e-commerce", "clipping", "r-d", "3d-model-house-tour"].includes(k) };
 // the starter edition's boards, written out for the quick model from each project's role template
 function starterSchema() {
   const p = prof.profile();
@@ -89,7 +91,7 @@ export async function route(text, c) {
   const skills = c.snap.skills.map(s => `${s.name} (${s.label}; ${s.risk}; scope ${s.scope}): ${s.description.slice(0, 120)}`).join("\n");
   // each business's books (what the owner recorded): stage counts, MRR-like totals, this month's money in and out
   const month = new Date().toISOString().slice(0, 7);
-  const bookSum = Object.fromEntries((isStarter() ? [...REPOS] : ["websites", "marketing", "e-commerce", "clipping", "r-d"]).map(k => { const d = books(k); if (d.error) return [k, null];
+  const bookSum = Object.fromEntries((isStarter() ? [...REPOS] : ["websites", "marketing", "e-commerce", "clipping", "r-d", "3d-model-house-tour"]).map(k => { const d = books(k); if (d.error) return [k, null];
     const st = {}; for (const x of d.crm) st[x.stage || "?"] = (st[x.stage || "?"] || 0) + 1;
     const inM = d.money.filter(x => x.dir === "in" && (x.date || "").startsWith(month)).reduce((s, x) => s + (+x.amount || 0), 0), outM = d.money.filter(x => x.dir !== "in" && (x.date || "").startsWith(month)).reduce((s, x) => s + (+x.amount || 0), 0);
     return [k, { cards: d.crm.length, byStage: st, retainers: d.crm.filter(x => ["Won", "Active", "Launched", "Care plan"].includes(x.stage)).reduce((s, x) => s + (+x.value || 0) + (+x.care || 0), 0), moneyInThisMonth: inM, moneyOutThisMonth: outM }]; }));

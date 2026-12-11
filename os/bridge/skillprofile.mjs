@@ -5,6 +5,7 @@ export const PROFILE = {
   marketing: ["marketing", "ads", "ad ", "campaign", "meta ads", "google ads", "facebook", "instagram", "tiktok", "social", "content", "copywriting", "email", "newsletter", "agency", "client", "report", "seo", "funnel", "lead", "brand", "creative", "hook", "script", "audience", "competitor", "analytics", "landing page"],
   clipping: ["clip", "clipping", "video", "short-form", "shorts", "tiktok", "reels", "youtube", "caption", "subtitle", "edit", "editing", "thumbnail", "hook", "gaming", "stream", "ffmpeg", "render", "audio", "voice", "vertical", "highlight"],
   "r-d": ["research", "study", "source", "paper", "trend", "radar", "intel", "competitor", "market", "analysis", "summar", "note", "wiki", "obsidian", "knowledge", "idea", "validate", "validation", "scrape", "dataset", "scout", "find products", "evidence"],
+  "3d-model-house-tour": ["3d", "3-d", "photogrammetry", "gaussian", "splat", "real estate", "real-estate", "virtual tour", "property", "floor plan", "floorplan", "panorama", "360", "hdr", "photo editing", "image", "staging", "video", "render", "blender", "viewer", "three.js", "threejs", "webgl", "pipeline", "photo"],
   pyrex: ["claude code", "skill", "plugin", "agent", "workflow", "automation", "security", "scan", "hook", "mcp", "memory", "context", "prompt", "setup", "claude.md", "terminal", "orchestrat"],
   hq: ["status", "report", "planning", "project", "roadmap", "prioritiz", "ceo", "cfo", "executive", "decision", "review"],
 };

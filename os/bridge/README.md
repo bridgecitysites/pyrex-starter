@@ -8,6 +8,7 @@ The local server every front door talks to. Node.js only (20+), no packages.
 | `config.mjs` | Reads and writes `os/config.json` (port, workspace, engine, models, mode, voice, token) |
 | `engine.mjs` | Finds Claude Code / Codex / Git; tier 2 quick answers; tier 3 headless runs with per-tier tool permissions; opens real terminals |
 | `router.mjs` | Tier 1 rules, then tier 2 (answer or route), then tier 3 |
+| `selfupdate.mjs` | Brings Pyrex's own folder up to GitHub (`pyrex update-self`, Start Pyrex, the Update button): vault committed first, other edits named, lock files and half-done rebases handled, nothing discarded; plain-words git failures (`whyText`) |
 | `jobs.mjs` | Skill runs: risk gates, approvals, reports into `vault/outputs/`, receipts, "needed a fix", vault sync |
 | `state.mjs` | What the HUD shows, read fresh from the repos and the vault: vitals with 7-day series, today's top-3 directives and your ticks, the intel wire, pinned skills; the training grid |
 | `usage.mjs` | The token meter: Claude Code tokens (last 5 h, 7 days, per day) counted from the usage numbers in Claude Code's local logs. No message text kept, no sign-in token read |

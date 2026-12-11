@@ -1,18 +1,20 @@
 // Bumped whenever the HUD and the bridge change together; the HUD compares it with its own and offers a restart.
-export const BUILD = "2026-12-09.9";
+export const BUILD = "2026-12-10.6";
 // THE BRIDGE: one brain for every front door. The HUD (browser app) and the pyrex CLI both talk
 // to it; it routes each request (router.mjs), runs skills (jobs.mjs), opens terminals, speaks and
 // listens (voice.mjs), and writes a receipt of every request into the vault.
 // Zero dependencies: Node's own modules only. Listens on this PC only (127.0.0.1).
+process.env.GIT_OPTIONAL_LOCKS = "0";   // background `git status` (the Forge, the books) must never take an index lock a person's own git or Claude Code then trips over
 import http from "node:http";
 import fs from "node:fs";
-import { spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync, execFile } from "node:child_process";
 import path from "node:path";
 import crypto from "node:crypto";
 import { loadConfig, saveConfig, OS_DIR, ROOT, VAULT, REPOS, repoDir, isStarter, refreshRepos, EDITION } from "./config.mjs";
 import * as prof from "./profile.mjs";
 import { TEMPLATES, TEMPLATE_RULES } from "./templates.mjs";
 import { BLUEPRINTS, BLUEPRINT_RULES, pickBlueprint, blueprintMap } from "./blueprints.mjs";
+import { whyText } from "./selfupdate.mjs";
 import { detect, openTerminal, gitRun, today, chat, quick, claudeHealth, isClaudeTrouble } from "./engine.mjs";
 import { snapshot, invalidate, latestOutput, jobHistory, listSkills, directivesFile } from "./state.mjs";
 import { route } from "./router.mjs";
@@ -82,6 +84,29 @@ const clients = new Set();
 const SECURITY_HEADERS = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY",
   "Cross-Origin-Resource-Policy": "same-origin", "Cross-Origin-Opener-Policy": "same-origin", "Permissions-Policy": "camera=(), geolocation=(), payment=(), usb=()" };
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+
+// ---- keeping Pyrex's own folder current (Dec 10) ----
+const pyBehind = { at: 0, val: null };
+const gitAsync = (dir, args, ms = 25000) => new Promise((res) => execFile("git", ["-C", dir, ...args], { timeout: ms, windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }, (e, so, se) => res({ ok: !e, out: String(so || "") + String(se || "") })));
+// a pull that failed, in words (selfupdate.mjs has the one list of causes)
+const pullWhy = whyText;
+// Bring Pyrex's own folder up to GitHub: selfupdate.mjs (vault committed first, other edits named, a clash undone; nothing discarded).
+// It runs in its own process (the same `pyrex update-self` Start Pyrex uses), so a slow GitHub can't freeze the bridge.
+export const syncPyrex = () => new Promise((resolve) => execFile(process.execPath, [path.join(OS_DIR, "cli", "pyrex.mjs"), "update-self"], { timeout: 180000, windowsHide: true, cwd: ROOT, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }, (e, so) => {
+  let r = null; try { r = JSON.parse(String(so).trim().split(/\r?\n/).pop()); } catch {}
+  resolve(r || { ok: false, code: "git", why: e && e.killed ? "The update took too long and was stopped; nothing was changed." : "The update didn't answer." });
+}));
+async function pyrexBehind(fresh) {
+  if (isStarter() || !fs.existsSync(path.join(ROOT, ".git"))) return { ok: true, behind: 0, skipped: true };
+  if (!fresh && pyBehind.val && Date.now() - pyBehind.at < 10 * 60e3) return pyBehind.val;
+  const f = await gitAsync(ROOT, ["-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=15", "fetch", "--quiet", "origin", "main"]);
+  if (!f.ok) return { ok: false, behind: 0, error: pullWhy(f.out) };
+  const c = await gitAsync(ROOT, ["rev-list", "--left-right", "--count", "HEAD...origin/main"]);
+  const [ahead, behind] = c.ok ? c.out.trim().split(/\s+/).map(Number) : [0, 0];
+  const d = await gitAsync(ROOT, ["status", "--porcelain", "--untracked-files=no", "--", ".", ":(exclude)vault"]);   // vault files are committed by the update itself
+  pyBehind.val = { ok: true, behind: behind || 0, ahead: ahead || 0, dirty: d.ok && d.out.trim().length > 0, checkedAt: Date.now() }; pyBehind.at = Date.now();
+  return pyBehind.val;
+}
 
 function send(res, code, body, type = "application/json") {
   const data = type === "application/json" && !Buffer.isBuffer(body) && typeof body !== "string" ? JSON.stringify(body) : body;
@@ -476,8 +501,18 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === "/api/vault/sync" && req.method === "POST") { receipt({ kind: "vault-sync-request", via: "hud button" }); return send(res, 200, syncVault()); }
     if (p === "/api/repos/pull" && req.method === "POST") {
-      const out = {}; for (const k of REPOS) { const d = repoDir(cfg, k); if (fs.existsSync(path.join(d, ".git"))) out[k] = gitRun(d, ["pull", "--ff-only", "-q"]).ok; }
-      out.pyrex = gitRun(ROOT, ["pull", "--ff-only", "-q"]).ok; invalidate(); receipt({ kind: "pull", out }); return send(res, 200, { ok: true, out });
+      const out = {}, why = {}; const one = (k, d) => { const r = gitRun(d, ["pull", "--ff-only", "-q"]); out[k] = r.ok; if (!r.ok) why[k] = pullWhy(r.out); };
+      for (const k of REPOS) { const d = repoDir(cfg, k); if (fs.existsSync(path.join(d, ".git"))) one(k, d); }
+      { const r = await syncPyrex(); out.pyrex = r.ok; if (!r.ok) why.pyrex = r.why + (r.fix ? " " + r.fix : ""); } pyBehind.at = 0; invalidate(); receipt({ kind: "pull", out }); return send(res, 200, { ok: true, out, why });
+    }
+    // Is this copy of Pyrex behind GitHub? (owner, Dec 10: his copy sat 65 commits behind for six days because nothing pulled it.)
+    // The page shows an "Update Pyrex" button when it is; the button pulls (fast-forward only) and restarts. Start Pyrex also pulls at every start.
+    if (p === "/api/pyrex/behind" && req.method === "GET") return send(res, 200, await pyrexBehind(url.searchParams.has("fresh")));
+    if (p === "/api/pyrex/update" && req.method === "POST") {
+      if (isStarter()) return send(res, 200, { ok: false, error: "This edition updates itself from Settings, Updates." });
+      const r = await syncPyrex(); pyBehind.at = 0;
+      receipt({ kind: "pyrex-update", ok: r.ok, via: "hud button" });
+      return send(res, 200, r.ok ? { ok: true, changed: r.changed, restart: r.restart } : { ok: false, error: r.why + (r.fix ? " " + r.fix : ""), code: r.code, files: r.files });
     }
     if (p === "/api/automate" && req.method === "POST") {
       const b = await json(req); const s = findSkill(b.skill); if (!s) return send(res, 404, { error: "No such skill." });
