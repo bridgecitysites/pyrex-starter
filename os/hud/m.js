@@ -37,7 +37,7 @@ function go(i) { pages.scrollTo({ left: i * pages.clientWidth, behavior: matchMe
 pages.addEventListener("scroll", () => {
   const i = Math.round(pages.scrollLeft / Math.max(1, pages.clientWidth));
   dots.forEach((d, j) => d.setAttribute("aria-current", String(i === j)));
-  if (i === 1) { $("#swipehint").classList.add("gone"); try { localStorage.setItem("pyrex.m.swiped", "1"); } catch {} }
+  if (i >= 1) { $("#swipehint").classList.add("gone"); try { localStorage.setItem("pyrex.m.swiped", "1"); } catch {} }
 }, { passive: true });
 dots.forEach(d => d.addEventListener("click", () => go(+d.dataset.page)));
 try { if (localStorage.getItem("pyrex.m.swiped") === "1") $("#swipehint").classList.add("gone"); } catch {}
@@ -60,6 +60,7 @@ async function load() {
   $("#mbiz").innerHTML = (S.businesses || []).slice(0, 12).map(b => `<li><b>${esc(b.name)}</b><small>${esc(String(b.stage || "").slice(0, 90))}</small>${b.next ? `<span class="nx">${esc(String(b.next).slice(0, 120))}</span>` : ""}</li>`).join("") || '<li class="empty">Nothing followed yet.</li>';
   const jobs = (S.jobs || []).slice(-4).reverse();
   $("#mlog").innerHTML = jobs.map(j => `<li><time>${esc(String(j.startedAt || j.at || "").slice(11, 16))}</time><span>${esc(j.label || j.skill)} · ${esc(j.status)}</span></li>`).join("") || '<li class="empty">No runs yet today.</li>';
+  forgeInit();
   $("#mfoot").textContent = `Pyrex ${S.build} · on your PC · updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
 }
 setInterval(() => { if (!document.hidden && !busy) load(); }, 60000);
@@ -160,23 +161,138 @@ async function ask(text, via = "typed") {
   if (convo && !r.proposal && !r.blueprint) setTimeout(() => { if (!aborted && !busy) listen(); }, 350);
 }
 
+// ---------- the Forge page (Dec 11, owner): watch a business's Claude Code session, tell it what to do, look at the site ----------
+const FNAMES = { websites: "Website creation", marketing: "Marketing agency", "e-commerce": "E-commerce", clipping: "Clipping", "r-d": "R&D", "3d-model-house-tour": "3D House Tours", hq: "HQ", pyrex: "Pyrex itself", cozy: "Cozy Party" };
+let fkey = ""; try { fkey = localStorage.getItem("pyrex.m.forge") || ""; } catch {}
+let fpics = [], fsites = [], fpk = "", fsiteAt = 0;
+const onForge = () => Math.round(pages.scrollLeft / Math.max(1, pages.clientWidth)) === 2;
+function forgeInit() {
+  const sel = $("#fbiz"); if (!sel || !S) return;
+  const keys = (S.repos || []).filter(r => r.present !== false && r.key !== "job-finder" && r.key !== "skills-library").map(r => r.key);
+  if (!keys.length) { sel.innerHTML = '<option value="">No folders on this PC yet</option>'; return; }
+  if (!keys.includes(fkey)) fkey = keys.includes("websites") ? "websites" : keys[0];
+  const name = (k) => ((S.profile && S.profile.projects) || []).find(p => p.key === k)?.name || FNAMES[k] || k;
+  sel.innerHTML = keys.map(k => `<option value="${esc(k)}" ${k === fkey ? "selected" : ""}>${esc(name(k))}</option>`).join("");
+}
+// which AI works on the PC's terminals (Claude Code or Codex): the same switch as the PC's, and the work carries over (bridge: handoff.mjs)
+const ENG = () => (S && S.engine === "codex" ? "Codex" : "Claude Code");
+function forgeEngine() {
+  const e = S && S.engine === "codex" ? "codex" : "claude";
+  document.querySelectorAll("#feng button").forEach((b) => { b.setAttribute("aria-pressed", String(b.dataset.eng === e)); b.disabled = !!(S && S.engines && !S.engines[b.dataset.eng]); b.title = b.disabled ? "Not installed on your PC" : ""; });
+  $("#fsesst").textContent = "From " + ENG(); $("#fgo").textContent = "Send to " + ENG(); $("#fmsg").setAttribute("aria-label", "Message to the " + ENG() + " session");
+}
+async function forgeHand() {
+  const r = await jget("/api/handoff").catch(() => null), h = $("#fhand"); if (!r || !r.ok) { h.hidden = true; return; }
+  const n = (r.notes || []).find((x) => x.repo === fkey && !x.delivered && !x.stale && x.from !== r.engine);
+  h.hidden = !n; if (n && n.reason === "usage limit") h.textContent = `${n.from === "codex" ? "Codex" : "Claude Code"} hit its usage limit here. Its last screen is kept: switch to ${n.from === "codex" ? "Claude Code" : "Codex"} above and send your message to carry on.`; else if (n) h.textContent = `Notes from the last ${n.from === "codex" ? "Codex" : "Claude Code"} session here are waiting. They go along with your next message.`;
+}
+document.querySelectorAll("#feng button").forEach((b) => b.addEventListener("click", async () => {
+  if (!S || b.disabled || (S.engine === "codex" ? "codex" : "claude") === b.dataset.eng) return;
+  $("#fstate").textContent = "Switching to " + (b.dataset.eng === "codex" ? "Codex" : "Claude Code") + "…";
+  const r = await jpost("/api/engine", { engine: b.dataset.eng }).catch(() => ({ error: "Can't reach your PC." }));
+  if (r.error) { $("#fstate").textContent = r.error; return; }
+  await load(); forgeEngine(); forgeLive(); forgeHand();
+}));
+async function forgeLive() {
+  forgeEngine(); forgeHand();
+  if (!fkey) return; const k = fkey;
+  const r = await jget(`/api/forge/live?repo=${encodeURIComponent(k)}`).catch(() => null);
+  if (k !== fkey) return; if (!r || !r.ok) { $("#fstate").textContent = "Can't reach your PC."; return; }
+  const st = $("#fstate"), box = $("#fsess");
+  if (!r.tab) { st.className = "fstate"; st.textContent = `No ${ENG()} session is running here. Sending a message starts one.`; box.textContent = "Nothing yet."; return; }
+  const live = !r.tab.ended; st.className = "fstate" + (live ? " on" : "");
+  st.textContent = live ? `${r.engine === "codex" ? "Codex" : "Claude Code"} is running here (since ${new Date(r.tab.started).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}).` : `The last ${r.engine === "codex" ? "Codex" : "Claude Code"} session has ended. Sending a message starts a new one.`;
+  const near = box.scrollHeight - box.scrollTop - box.clientHeight < 60; box.textContent = r.text || "(quiet)"; if (near) box.scrollTop = box.scrollHeight;
+}
+async function forgeSites(force) {
+  if (!fkey || (!force && Date.now() - fsiteAt < 30000)) return; fsiteAt = Date.now(); const k = fkey;
+  const d = await jget(`/api/studio/${encodeURIComponent(k)}${force ? "?fresh=1" : ""}`).catch(() => null); if (!d || !d.ok || k !== fkey) return;
+  fpk = d.pk; fsites = [...d.sites.map(x => ({ ...x, biz: k })), ...(d.others || [])].sort((a, b) => b.mtime - a.mtime).slice(0, 24);
+  const sel = $("#fsite"), was = sel.value;
+  sel.innerHTML = fsites.length ? fsites.map((x, i) => `<option value="${i}">${esc((x.biz !== k ? (x.bizName || x.biz) + " · " : "") + (x.dir || "(main page)"))}</option>`).join("") : '<option value="">No website drafts here</option>';
+  sel.value = was && fsites[+was] ? was : "0";
+  showSite();
+}
+function showSite() {
+  const x = fsites[+$("#fsite").value], fr = $("#fpreview"); if (!x) { fr.removeAttribute("src"); $("#fopen").hidden = true; return; }
+  const url = `/preview/${fpk}/${x.biz}/${x.index.split("/").map(encodeURIComponent).join("/")}`;
+  if (fr.getAttribute("src") !== url) fr.src = url; $("#fopen").href = url; $("#fopen").hidden = false;
+}
+function fchips() { $("#fchips").innerHTML = fpics.map((p, i) => `<span class="st-chip"><img src="${p.url}" alt="picture ${i + 1}"><button type="button" data-fx="${i}" aria-label="Remove picture ${i + 1}">✕</button></span>`).join(""); }
+$("#fbiz").addEventListener("change", (e) => { fkey = e.target.value; try { localStorage.setItem("pyrex.m.forge", fkey); } catch {} fsiteAt = 0; $("#fsess").textContent = "…"; forgeLive(); forgeSites(true); });
+$("#fsite").addEventListener("change", showSite);
+$("#freload").addEventListener("click", () => { const fr = $("#fpreview"), u = fr.getAttribute("src"); if (u) { fr.src = "about:blank"; setTimeout(() => { fr.src = u; }, 60); } forgeSites(true); forgeLive(); });
+$("#fpic").addEventListener("click", () => $("#ffile").click());
+$("#ffile").addEventListener("change", async (e) => {
+  for (const f of [...e.target.files].slice(0, 6 - fpics.length)) { try { const p = await shrink(f); fpics.push({ ...p, name: f.name }); } catch { $("#fstate").textContent = `${f.name} isn't a picture this phone can open.`; } }
+  e.target.value = ""; fchips();
+});
+$("#fchips").addEventListener("click", (e) => { const i = e.target.dataset && e.target.dataset.fx; if (i === undefined) return; URL.revokeObjectURL(fpics[+i].url); fpics.splice(+i, 1); fchips(); });
+$("#fgo").addEventListener("click", async () => {
+  const btn = $("#fgo"), box = $("#fmsg"), text = box.value.trim(); if (!fkey || (!text && !fpics.length)) return;
+  btn.disabled = true; $("#fstate").textContent = "Sending…";
+  const paths = [];
+  for (const p of fpics) {   // pictures go into that business's folder first (the PC's own rules: pictures only, kept out of git)
+    const blob = p.blob;   // kept from shrink (a blob: address can't be fetched under the page's rules)
+    const r = await api(`/api/upload?repo=${encodeURIComponent(fkey)}`, blob, "application/octet-stream").then(x => x.json()).catch(() => ({ ok: false }));
+    if (!r.ok) { $("#fstate").textContent = r.error || "Couldn't save a picture."; btn.disabled = false; return; } paths.push(r.path);
+  }
+  const msg = `${text || `Look at ${paths.length > 1 ? "these pictures" : "this picture"} and wait for what I want done.`}${paths.length ? ` (${paths.length > 1 ? "Pictures are" : "Picture is"} saved at ${paths.join(", ")}: open ${paths.length > 1 ? "them" : "it"} first.)` : ""}`;
+  const r = await jpost("/api/forge/send", { repo: fkey, text: msg, via: "phone Forge page" }).catch(() => ({ ok: false, error: "Can't reach your PC." }));
+  btn.disabled = false;
+  if (r.ok) { box.value = ""; fpics.forEach(p => URL.revokeObjectURL(p.url)); fpics = []; fchips(); $("#fstate").textContent = r.started ? `Started a new ${ENG()} session and sent it. Watch it above.` : "Sent to the running session. Watch it above."; setTimeout(forgeLive, 2500); }
+  else $("#fstate").textContent = r.error || "That didn't send.";
+});
+setInterval(() => { if (!document.hidden && onForge()) { forgeLive(); forgeSites(false); } }, 4000);
+pages.addEventListener("scroll", () => { if (onForge()) { forgeInit(); forgeLive(); forgeSites(false); } }, { passive: true });
+
+// ---------- a picture (Dec 11): 📎 picks one, it is shrunk on the phone, and Pyrex looks at it with Claude (no tools) ----------
+let pic = null;
+function setPic(p) { pic = p; $("#mchip").hidden = !p; if (p) $("#mchipimg").src = p.url; $("#mq").placeholder = p ? "Ask about the picture…" : "Type to Pyrex…"; }
+async function shrink(file) {
+  const bmp = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.86));
+  const data = await new Promise(r => { const f = new FileReader(); f.onload = () => r(String(f.result).split(",")[1]); f.readAsDataURL(blob); });
+  return { url: URL.createObjectURL(blob), data, blob };
+}
+$("#mpic").addEventListener("click", () => $("#mfile").click());
+$("#mchipx").addEventListener("click", () => { if (pic) URL.revokeObjectURL(pic.url); setPic(null); });
+$("#mfile").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try { setPic(await shrink(f)); $("#mq").focus(); } catch { setPic(null); $("#mstatus").textContent = "That file isn't a picture this phone can open."; }
+});
+async function askPicture(text) {
+  const p = pic; setPic(null); text = String(text || "").trim();
+  busy = true; aborted = false; unlock(); lift(true); $("#tsaid").textContent = text || "(a picture)"; $("#tanswer").textContent = ""; $("#tcard").hidden = true; setState("working");
+  let r; try { r = await jpost("/api/look", { text, data: p.data }); } catch { r = { text: "I can't reach your PC right now." }; }
+  busy = false; if (aborted) return;
+  const answer = r.text || r.error || "No answer."; URL.revokeObjectURL(p.url);
+  talk.push({ who: "you", text: (text || "(a picture)") }, { who: "pyrex", text: answer }); talk = talk.slice(-12);
+  $("#tanswer").textContent = answer.replace(/[*_`#]/g, "");
+  await speak(answer.replace(/[*_`#]/g, "").replace(/\n+/g, ". ").slice(0, 900));
+  load();
+}
+
 // a record Pyrex wants to make: only Confirm writes it (the same endpoints as the PC's cards)
 function card(p) {
   const c = $("#tcard"), it = p.item || {}, biz = p.biz;
-  const line = p.action === "order.add" ? `Work order for ${biz}: ${it.text || ""}` : p.action === "crm.move" ? `${p.name} → ${it.stage}`
+  const line = p.action === "session.send" ? `Tell ${FNAMES[biz] || biz}'s Claude Code session: ${p.text}` : p.action === "order.add" ? `Work order for ${biz}: ${it.text || ""}` : p.action === "crm.move" ? `${p.name} → ${it.stage}`
     : p.action === "money.add" ? `${biz}: ${it.dir === "out" ? "money out" : "money in"} $${Number(it.amount || 0).toLocaleString("en-CA")} · ${it.category || ""}`
     : p.action === "note.add" ? `Remember: ${p.text}` : p.action === "project.add" ? `Follow a new project: ${(p.project || {}).name || ""}` : `${biz || ""}: ${it.name || ""}${it.stage ? " · " + it.stage : ""}`;
-  c.innerHTML = `<b>${esc(p.say || "Record this?")}</b><p>${esc(line)}</p><div class="row"><button type="button" class="yes" data-y>Confirm</button><button type="button" data-n>Cancel</button></div>`; c.hidden = false;
-  c.querySelector("[data-n]").onclick = () => { c.innerHTML = "<p>Cancelled. Nothing was recorded.</p>"; };
+  c.innerHTML = `<b>${esc(p.say || (p.action === "session.send" ? "Send this to Claude Code?" : "Record this?"))}</b><p>${esc(line)}</p><div class="row"><button type="button" class="yes" data-y>Confirm</button><button type="button" data-n>Cancel</button></div>`; c.hidden = false;
+  c.querySelector("[data-n]").onclick = () => { c.innerHTML = p.action === "session.send" ? "<p>Cancelled. Nothing was sent.</p>" : "<p>Cancelled. Nothing was recorded.</p>"; };
   c.querySelector("[data-y]").onclick = async () => {
-    const r = p.action === "order.add" ? await jpost("/api/forge/orders", { action: "add", biz, text: it.text })
+    const r = p.action === "session.send" ? await jpost("/api/forge/send", { repo: biz, text: p.text, via: "phone card" })
+      : p.action === "order.add" ? await jpost("/api/forge/orders", { action: "add", biz, text: it.text })
       : p.action === "crm.move" ? await jpost(`/api/books/${biz}`, { kind: "crm", action: "update", id: p.id, item: it })
       : p.action === "note.add" ? await jpost("/api/profile", { action: "note", text: p.text })
       : p.action === "project.add" ? await jpost("/api/profile", { action: "addProject", project: { ...(p.project || {}), source: { type: "none" } } })
       : p.action === "project.update" ? await jpost("/api/profile", { action: "updateProject", key: p.key, project: p.project || {} })
       : p.action === "profile.set" ? await jpost("/api/profile", { action: "set", fields: p.fields || {} })
       : await jpost(`/api/books/${biz}`, { kind: p.action === "money.add" ? "money" : "crm", action: "add", item: it });
-    c.innerHTML = r.ok ? "<p>Recorded. Your PC has it.</p>" : `<p>${esc(r.error || "That didn't save.")}</p>`;
+    c.innerHTML = r.ok ? (p.action === "session.send" ? `<p>${r.started ? "Started a new Claude Code session and sent it." : "Sent to the running session."} Swipe to the Forge page to watch it.</p>` : "<p>Recorded. Your PC has it.</p>") : `<p>${esc(r.error || "That didn't save.")}</p>`;
     if (r.ok) { speak("Done."); load(); }
   };
 }
@@ -195,7 +311,7 @@ $("#mmic").addEventListener("click", () => listen());
 $("#tstop").addEventListener("click", close);
 $("#tconvo").addEventListener("click", (e) => { convo = !convo; e.currentTarget.setAttribute("aria-pressed", String(convo)); try { localStorage.setItem("pyrex.m.convo", convo ? "1" : "0"); } catch {} });
 $("#take").addEventListener("click", (e) => { if (e.target.id === "take" && !busy && document.body.dataset.state === "idle") close(); });
-$("#mask").addEventListener("submit", (e) => { e.preventDefault(); const q = $("#mq"); const t = q.value; q.value = ""; q.blur(); ask(t); });
+$("#mask").addEventListener("submit", (e) => { e.preventDefault(); const q = $("#mq"); const t = q.value; q.value = ""; q.blur(); if (pic) askPicture(t); else ask(t); });
 document.querySelector(".chips").addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.say === "brief") { unlock(); aborted = false; lift(true); await load(); const t = rundown(); $("#tsaid").textContent = "Brief me"; $("#tanswer").textContent = t; $("#tcard").hidden = true; await speak(t); return; }

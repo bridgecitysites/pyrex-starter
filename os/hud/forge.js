@@ -104,7 +104,7 @@ function render() {
     <div class="wcard"><h3>Changes <span class="wmuted">git, live</span></h3><div id="fchanges">${changesHTML()}</div></div>
   </aside>
   <main class="fcol fmid">
-    <header class="fhead"><div><h2>The Forge <span>· ${esc(b.name)}</span></h2><p>See the work as it's built, and tell Claude Code what to do. It follows ${esc(b.name)}'s own CLAUDE.md: nothing public, nothing that spends money and no sign-ups without your OK, and nothing is committed or pushed until you've seen the changes.</p></div></header>
+    <header class="fhead"><div><h2>The Forge <span>· ${esc(b.name)}</span></h2><p>See the work as it's built, and tell ${HUD().state?.()?.engine === "codex" ? "Codex" : "Claude Code"} what to do. It follows ${esc(b.name)}'s own CLAUDE.md: nothing public, nothing that spends money and no sign-ups without your OK, and nothing is committed or pushed until you've seen the changes.</p></div></header>
     ${studioHTML(b)}
   </main>`;
   studioMount(b);

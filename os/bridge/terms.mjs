@@ -9,7 +9,7 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
-import { OS_DIR } from "./config.mjs";
+import { OS_DIR, codexModelArgs } from "./config.mjs";
 import { which } from "./engine.mjs";
 
 const WIN = process.platform === "win32";
@@ -54,9 +54,11 @@ export function open(cfg, { repo, dir, cols = 120, rows = 30 }, onEvent) {
   if (!exe) return { ok: false, error: `${engine === "codex" ? "Codex" : "Claude Code"} isn't installed on this PC.` };
   // the same command the external terminal runs: the engine, interactive, in the repo, nothing added
   const cmd = WIN && /\.(cmd|bat)$/i.test(exe) ? ["cmd.exe", "/d", "/c", exe] : [exe];
+  if (engine === "codex") cmd.push(...codexModelArgs(cfg));   // the Codex model is a setting like the Claude ones; empty = Codex's own default
+  if (engine === "codex" && !fs.existsSync(path.join(dir, "AGENTS.md")) && fs.existsSync(path.join(dir, "CLAUDE.md"))) cmd.push("-c", "project_doc_fallback_filenames=['CLAUDE.md']");
   const id = crypto.randomBytes(6).toString("hex");
   const child = spawn(python(cfg), [HOST, "--cols", String(clamp(cols, 20, 400)), "--rows", String(clamp(rows, 5, 200)), "--cwd", dir, "--", ...cmd],
-    { cwd: dir, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
+    { cwd: dir, ...(engine === "codex" ? { env: { ...process.env, PYREX_TERMINAL: id, PYREX_BUSINESS: repo, PYREX_ENGINE: engine } } : {}), windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
   const t = { id, repo, engine, title: `${repo} · ${engine === "codex" ? "Codex" : "Claude Code"}`, started: new Date().toISOString(), ended: null, code: null, buf: "", child, rest: "" };
   tabs.set(id, t);
   child.stdout.setEncoding("utf8");
@@ -75,9 +77,12 @@ export function open(cfg, { repo, dir, cols = 120, rows = 30 }, onEvent) {
   return { ok: true, tab: pub(t) };
 }
 
+const endHooks = [];
+export const onEnd = (fn) => { endHooks.push(fn); };   // handoff.mjs keeps the last screen of a session that ends
 function finish(t, code, onEvent) {
   if (t.ended) return;
   t.ended = new Date().toISOString(); t.code = code;
+  for (const fn of endHooks) { try { fn({ repo: t.repo, engine: t.engine, buf: t.buf }); } catch {} }
   onEvent({ id: t.id, exit: code ?? 0 });
 }
 const clamp = (n, a, b) => Math.max(a, Math.min(b, Math.round(Number(n) || a)));

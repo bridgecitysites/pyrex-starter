@@ -203,7 +203,9 @@ body[data-page="main"] #wsbg { display: none; }
 .st-dot.hit { animation: sthit .9s ease-out; }
 @keyframes sthit { 0% { background: var(--amber); box-shadow: 0 0 1.4rem var(--amber); transform: scale(1.8); } 100% { background: var(--ok); box-shadow: 0 0 .5rem var(--ok); transform: none; } }
 .st-pick { max-width: 22rem; background: transparent; color: var(--text); border: 0; border-bottom: 1px solid rgba(126,166,201,.35); font: .82rem var(--font); padding: .2rem .3rem; }
-.st-pick option, .st-pick optgroup { background: var(--g1); }
+.st-pick option, .st-pick optgroup, .st-sub option, .st-sub optgroup { background: var(--g1); }
+.st-sub { max-width: 22rem; background: transparent; color: var(--text); border: 0; border-bottom: 1px solid rgba(255,204,102,.45); font: .82rem var(--font); padding: .2rem .3rem; }
+.st-more { white-space: nowrap; }
 .st-follow { display: flex; align-items: center; gap: .35rem; cursor: pointer; }
 .st-state { margin-left: auto; color: var(--steel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
 .st-view { flex: 1; min-height: 0; overflow: auto; position: relative; box-shadow: 0 0 2.4rem -1rem rgba(126,166,201,.45); background: rgba(4,6,9,.35); }
@@ -309,5 +311,29 @@ body[data-page="main"] #wsbg { display: none; }
 /* earlier-version banner (Dec 10) */
 .st-verbar { flex: none; margin: 0 0 .4rem; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .4rem .65rem; background: rgba(28,20,12,.94); border: 1px solid #e8b04f; border-radius: 6px; font-size: .82rem; }
 .st-verbar .mini:last-child { margin-left: auto; }
-.st-bar { flex-wrap: wrap; row-gap: .3rem; } .st-bar .st-pick { max-width: 26ch; min-width: 0; text-overflow: ellipsis; }
+.st-bar { flex-wrap: wrap; row-gap: .3rem; } .st-bar .st-pick, .st-bar .st-sub { max-width: 26ch; min-width: 0; text-overflow: ellipsis; }
 .st-verbar .mini { white-space: nowrap; }
+
+/* pictures for Claude Code (Dec 11): chips above the box, a drop highlight */
+.st-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .35rem 0 0; }
+.st-chips:empty { display: none; }
+.st-chip { position: relative; display: inline-block; border: 1px solid rgba(255,204,102,.45); border-radius: 4px; background: #0c0f13; }
+.st-chip img { display: block; height: 3.4rem; max-width: 7rem; object-fit: cover; border-radius: 3px; }
+.st-chip button { position: absolute; top: -.45rem; right: -.45rem; width: 1.25rem; height: 1.25rem; padding: 0; line-height: 1; border-radius: 50%; border: 1px solid rgba(255,255,255,.4); background: #1b1f26; color: var(--text); font-size: .7rem; cursor: pointer; }
+.st-side.dropping, .termpane.dropping { outline: 2px dashed rgba(255,204,102,.8); outline-offset: -3px; }
+.st-attach { font-size: 1rem; }
+
+/* the Forge list as a tree (Dec 16): one button, a panel of sites, each with its own ＋ n that opens its versions */
+.st-pickwrap { position: relative; display: inline-block; max-width: 100%; }
+.st-pickbtn { max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .25rem .5rem; background: transparent; color: var(--text); border: 0; border-bottom: 1px solid rgba(255,204,102,.5); font: inherit; cursor: pointer; text-align: left; }
+.st-tree { position: absolute; z-index: 60; top: calc(100% + .25rem); left: 0; width: max-content; min-width: 20rem; max-width: min(34rem, 88vw); max-height: 62vh; overflow: auto; padding: .35rem; background: var(--g1, #0c0f13); border: 1px solid rgba(255,204,102,.5); border-radius: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.55); }
+.st-tgrp { margin: .5rem .3rem .2rem; font-size: .68rem; letter-spacing: .14em; text-transform: uppercase; color: var(--steel, #a0c8eb); }
+.st-trow { display: flex; align-items: stretch; gap: .25rem; }
+.st-tgo, .st-kid, .st-tplus { background: transparent; color: var(--text); border: 0; font: inherit; font-size: .85rem; text-align: left; cursor: pointer; padding: .3rem .45rem; border-radius: 4px; }
+.st-tgo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-tplus { flex: none; border: 1px solid rgba(255,204,102,.45); color: #ffcc66; font-size: .75rem; }
+.st-tgo:hover, .st-kid:hover, .st-tplus:hover { background: rgba(255,255,255,.08); }
+.st-trow.on > .st-tgo, .st-kid.on { background: rgba(255,204,102,.16); color: #fff; }
+.st-kids { margin: .1rem 0 .3rem 1.1rem; padding-left: .5rem; border-left: 1px solid rgba(255,204,102,.35); display: flex; flex-direction: column; gap: .1rem; }
+.st-kid { display: block; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-fold { margin: .3rem 0 .1rem; font-size: .68rem; color: var(--muted, #8b95a1); }

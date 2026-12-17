@@ -37,6 +37,7 @@ const DEFAULTS = {
   tokenMeter: true,                          // count Claude Code tokens from its local logs (numbers only)
   pinned: [],                                // skills on the dashboard ("Customize dashboard"); empty = each skill's pyrex-pinned
   workModel: "",                              // tier 3; empty = Claude Code's own default
+  codexModel: "",                             // Codex, same route as the Claude models above: empty = Codex's own default (Codex's build had named gpt-6.2-sol; pick it in Settings → Models if that is the one wanted)
   mode: "guarded",                            // guarded: T2 skills wait for a button; trusted: they run
   voice: { stt: "auto", tts: "auto", engine: "auto", python: "", whisperModel: "base.en", kokoroVoice: "af_heart", geminiVoice: "Charon", geminiModel: "", elevenVoiceId: "", customVoice: "" },
   autoSyncVault: false,                       // push vault outputs to GitHub after each run
@@ -47,12 +48,25 @@ const DEFAULTS = {
   backupAI: true                              // when Claude can't be reached, Groq then Gemini answer (text only), if their keys are saved
 };
 
+// Renaming the Pyrex folder (Jarvis to Pyrex, 2026-12-17) leaves absolute paths in os/config.json pointing at the old folder
+// (the workspace, the terminal Python, the voice Python), and Pyrex then says the businesses "aren't on this PC". If a saved
+// path is gone but the same place under this folder (workspace/..., os/...) exists, use that one. Anything else is left alone.
+export function relocatePath(p, root = ROOT) {
+  if (!p || typeof p !== "string" || fs.existsSync(p)) return p;
+  const m = p.match(/[\\/](workspace|os)(?:[\\/](.*))?$/i);
+  if (!m) return p;
+  const q = path.join(root, m[1].toLowerCase(), ...(m[2] ? m[2].split(/[\\/]/) : []));
+  return fs.existsSync(q) ? q : p;
+}
+
 export function loadConfig() {
   let saved = {};
   try { saved = JSON.parse(fs.readFileSync(FILE, "utf8")); } catch { /* first start */ }
   const cfg = { ...DEFAULTS, ...saved, voice: { ...DEFAULTS.voice, ...(saved.voice || {}) } };
   if (!cfg.token) cfg.token = crypto.randomBytes(24).toString("hex");
-  if (!saved.token) saveConfig(cfg);
+  const before = JSON.stringify([cfg.workspace, cfg.termPython, cfg.voice.python]);
+  cfg.workspace = relocatePath(cfg.workspace); cfg.termPython = relocatePath(cfg.termPython); cfg.voice.python = relocatePath(cfg.voice.python);
+  if (!saved.token || JSON.stringify([cfg.workspace, cfg.termPython, cfg.voice.python]) !== before) saveConfig(cfg);
   return cfg;
 }
 
@@ -68,3 +82,6 @@ export function repoDir(cfg, key) {
 }
 
 export const VAULT = path.join(ROOT, "vault");
+
+// the Codex model flag, the same route the Claude models take (a setting, empty = the engine's own default); used by the terminals and the peer review
+export const codexModelArgs = (cfg) => cfg && /^[a-z0-9][a-z0-9.\-_]{1,40}$/i.test(String(cfg.codexModel || "")) ? ["--model", String(cfg.codexModel)] : [];

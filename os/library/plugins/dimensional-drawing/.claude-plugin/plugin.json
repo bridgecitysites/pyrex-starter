@@ -1,0 +1,10 @@
+{
+  "name": "dimensional-drawing",
+  "version": "1.0.0",
+  "description": "Enes Ozturk's dimensional-drawing: an Apple-style black-and-white spec sheet of a UI component or product (variables, not numbers; slots, not copy), plus a companion that turns a finished sheet into a ~10 second motion film. Copied at 5c45743.",
+  "homepage": "https://github.com/enesozturk/dimensional-drawing/tree/5c45743",
+  "author": {
+    "name": "Enes Ozturk",
+    "url": "https://github.com/enesozturk"
+  }
+}

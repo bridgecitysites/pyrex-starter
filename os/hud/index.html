@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="/forge.css">
 <link rel="stylesheet" href="/lantern.css">
 <link rel="stylesheet" href="/polish.css">
+<link rel="stylesheet" href="/nexus.css">
 </head>
 <body data-state="idle" data-page="main" class="booting">
 <header class="top">
@@ -25,6 +26,7 @@
     <button type="button" data-engine="codex" aria-pressed="false">Codex</button>
   </div>
   <div class="topright">
+    <button type="button" id="nexusbtn" aria-pressed="false" aria-controls="nexus" title="The Nexus · Agent mission control"><span class="fl">THE NEXUS</span></button>
     <button type="button" id="lanternbtn" aria-pressed="false" title="The Lantern: find skills, keep the ones that fit, make new ones (Ctrl+Shift+L, or say &quot;open the lantern&quot;)"><span class="fl">THE LANTERN</span></button>
     <button type="button" id="brainbtn" aria-pressed="false" title="Amaterasu: the map of everything Pyrex knows (Ctrl+Shift+A, or say &quot;open Amaterasu&quot;)"><span class="fl">Amaterasu</span></button>
     <button type="button" id="forgebtn" aria-pressed="false" title="The Forge: start real Claude Code work on a business (Ctrl+Shift+F)"><span class="fl">THE FORGE</span></button>
@@ -76,6 +78,7 @@
 </main>
 
 <section class="forge" id="forge" hidden aria-label="The Forge"></section>
+<section id="nexus" hidden aria-label="The Nexus" tabindex="-1"></section>
 <section class="brain" id="brain" hidden aria-label="Amaterasu"></section>
 <section class="lantern" id="lantern" hidden aria-label="The Lantern"></section>
 <section class="ws" id="ws" hidden aria-label="Watchfire">
@@ -129,5 +132,6 @@
 <script src="/calibrate.js" defer></script>
 <script src="/boxes.js" defer></script>
 <script src="/brain.js" type="module"></script>
+<script src="/nexus.js" type="module"></script>
 </body>
 </html>

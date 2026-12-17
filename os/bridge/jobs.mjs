@@ -65,8 +65,12 @@ export function cancel(id) {
 }
 
 function execute(cfg, job) {
+  // Changing the selected engine must not change how a running job is read or saved.
+  const runConfig = { ...cfg };
+  job.engine = runConfig.engine === "codex" ? "codex" : "claude";
+  const codex = job.engine === "codex";
   const outDir = ensureDir(path.join(VAULT, "outputs", job.skill));
-  const outFile = path.join(outDir, today() + (job.repo ? "-" + job.repo : "") + ".md");
+  const outFile = path.join(outDir, today() + (job.repo ? "-" + job.repo : "") + (codex ? "-codex-" + job.id : "") + ".md");
   job.outputFile = path.relative(VAULT, outFile).split(path.sep).join("/");
   const before = fs.existsSync(outFile) ? fs.statSync(outFile).mtimeMs : 0;
   const repoPath = job.repo ? repoDir(cfg, job.repo) : null;
@@ -79,24 +83,30 @@ function execute(cfg, job) {
     starter ? `Who the person is and the projects they follow are in vault/profile.json (each project's key, name, role template and linked folder in source.path; some have no folder and live in conversation only). Each project's board and money are in vault/books/<key>.json. Read the linked folders; never change them.`
       : `The business repos are in ${ws}, one folder per key (hq, skills-library, websites, marketing, e-commerce, clipping, r-d, 3d-model-house-tour, job-finder). Read them; never change them. job-finder is personal: commit counts only.`,
     job.args ? `Request: ${job.args}` : "",
-    `When you finish, write your report as markdown to vault/${job.outputFile} (relative to this folder; overwrite it if it exists). You may write only inside vault/.`,
+    codex ? "Return the complete Markdown report as your final answer. Pyrex saves it. Do not edit business records or any files." : `When you finish, write your report as markdown to vault/${job.outputFile} (relative to this folder; overwrite it if it exists). You may write only inside vault/.`,
     "Real figures only: every number comes from a file or a source you read, with where it came from. Say plainly what you couldn't read.",
     `Never send, post, publish, spend, sign up, delete or push. If the work needs one of those, stop and say what the ${starter ? "person" : "owner"} has to do.`
   ].filter(Boolean).join("\n");
   // the starter edition's linked folders can be anywhere on the PC: let the run read them (never write: only vault/ is writable)
   job.addDirs = starter ? [...new Set([...(wsInside ? [] : [ws]), ...REPOS.map(k => repoDir(cfg, k)).filter(d => d && fs.existsSync(d) && !path.resolve(d).startsWith(ROOT + path.sep))])] : wsInside ? [] : [ws];
   job.status = "running"; job.started = new Date().toISOString(); emit(job);
-  job.kill = runHeadless(cfg, job, {
+  job.kill = runHeadless(runConfig, job, {
     cwd: ROOT, prompt,
     onEvent: (ev) => { job.events.push({ at: Date.now(), ...ev }); if (job.events.length > 60) job.events.shift(); emit(job); },
     onDone: (r) => {
       delete job.kill;
       const wrote = fs.existsSync(outFile) && fs.statSync(outFile).mtimeMs > before;
-      if (!wrote && r.result && r.ok) fs.writeFileSync(outFile, `# ${job.label}\n\n${r.result}\n`);   // a failed run leaves no "output" (Dec 7: billing errors were filed as briefs)
+      if (codex && r.ok) {
+        try {
+          fs.writeFileSync(outFile, `# ${job.label}\n\n${r.result}\n`, { flag: "wx" });
+        } catch {
+          r.ok = false; r.err = "Could not save the Codex report. Existing reports were left intact.";
+        }
+      } else if (!wrote && r.result && r.ok) fs.writeFileSync(outFile, `# ${job.label}\n\n${r.result}\n`);   // a failed run leaves no "output" (Dec 7: billing errors were filed as briefs)
       job.status = r.ok ? "done" : (job.status === "cancelled" ? "cancelled" : "failed");
       job.ended = new Date().toISOString(); job.ms = r.ms; job.cost = r.cost; job.tools = r.tools; job.error = r.err ? r.err.slice(0, 600) : "";
       fs.appendFileSync(path.join(ensureDir(path.join(VAULT, "receipts")), "jobs.jsonl"),
-        JSON.stringify({ at: job.ended, id: job.id, skill: job.skill, repo: job.repo, ok: r.ok, ms: r.ms, cost: r.cost, out: job.outputFile }) + "\n");
+        JSON.stringify({ at: job.ended, id: job.id, skill: job.skill, repo: job.repo, engine: job.engine, ok: r.ok, ms: r.ms, cost: r.cost, out: job.outputFile }) + "\n");
       receipt({ kind: "job-finished", id: job.id, skill: job.skill, ok: r.ok, out: job.outputFile });
       invalidate();
       if (r.ok && cfg.autoSyncVault) syncVault(`pyrex: ${job.skill} ${today()}`);
@@ -114,16 +124,31 @@ export function markFix(id, note) {
 }
 
 export function syncVault(message) {
+  // The backup goes to GitHub's main, from the main branch only: a side branch (Codex starts its own) would push
+  // the vault to a stray branch and the copy on main would drift (Dec 17).
+  const br = gitRun(ROOT, ["symbolic-ref", "--short", "-q", "HEAD"]).out.trim();
+  if (br !== "main") return { ok: false, error: br ? `This Pyrex folder is on the branch '${br}', so the vault isn't pushed (it only backs up from main). Switch it back to main, or press Update Pyrex.` : "This Pyrex folder isn't on a branch, so the vault isn't pushed." };
   const add = gitRun(ROOT, ["add", "--", "vault"]);
   if (!add.ok) return { ok: false, error: whyText(add.out) };
   const st = gitRun(ROOT, ["diff", "--cached", "--quiet", "--", "vault"]);
-  if (st.ok) return { ok: true, note: "Nothing new in the vault." };
-  const c = gitRun(ROOT, ["commit", "-m", message || `pyrex: vault ${today()}`, "--", "vault"]);   // vault files only: anything else staged stays as it is
-  if (!c.ok) return { ok: false, error: whyText(c.out) };
+  if (!st.ok) {
+    const c = gitRun(ROOT, ["commit", "-m", message || `pyrex: vault ${today()}`, "--", "vault"]);   // vault files only: anything else staged stays as it is
+    if (!c.ok) return { ok: false, error: whyText(c.out) };
+  }
   gitRun(ROOT, ["fetch", "-q", "origin", "main"]);
-  const rb = gitRun(ROOT, ["rebase", "-q", "origin/main"]);   // GitHub may have moved on: put the vault commit on top, or the push is refused and the copy drifts
-  if (!rb.ok) { gitRun(ROOT, ["rebase", "--abort"]); receipt({ kind: "vault-sync", ok: false }); return { ok: false, error: "Vault saved on this PC but not pushed: " + whyText(rb.out) }; }
-  const p = gitRun(ROOT, ["push", "origin", "HEAD"]);
+  const ahead = Number((gitRun(ROOT, ["rev-list", "--count", "origin/main..HEAD"]).out || "0").trim()) || 0;
+  if (!ahead) return { ok: true, note: "Nothing new in the vault." };   // also covers a commit an earlier attempt made but could not push
+  const edited = gitRun(ROOT, ["status", "--porcelain", "--untracked-files=no"]).out.trim().length > 0;
+  const behind = Number((gitRun(ROOT, ["rev-list", "--count", "HEAD..origin/main"]).out || "0").trim()) || 0;
+  if (behind && edited) {   // a rebase would have to move edited files out of the way: not done behind the owner's back
+    receipt({ kind: "vault-sync", ok: false });
+    return { ok: false, error: "Vault saved on this PC but not pushed: GitHub has newer changes and some Pyrex files here are edited. Press Update Pyrex (it can keep your edits aside), then Sync again." };
+  }
+  if (behind) {   // GitHub may have moved on: put the vault commit on top, or the push is refused and the copy drifts
+    const rb = gitRun(ROOT, ["rebase", "-q", "origin/main"]);
+    if (!rb.ok) { gitRun(ROOT, ["rebase", "--abort"]); receipt({ kind: "vault-sync", ok: false }); return { ok: false, error: "Vault saved on this PC but not pushed: " + whyText(rb.out) }; }
+  }
+  const p = gitRun(ROOT, ["push", "origin", "HEAD:main"]);
   receipt({ kind: "vault-sync", ok: p.ok });
   return p.ok ? { ok: true } : { ok: false, error: whyText(p.out) };
 }

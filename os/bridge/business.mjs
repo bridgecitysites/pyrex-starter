@@ -288,7 +288,15 @@ export function businesses(cfg, fresh = false) {
       statusLog: logLines(read(path.join(dir, "STATUS.md")) || read(path.join(dir, "SESSION_LOG.md")) || ""),
       agents: agentMap(dir), skills: skills(dir), activity: activity(dir), ...specific });
   }
-  cache = { at: new Date().toISOString(), businesses: out }; at = Date.now();
+  // Supplemental owner maps for Nexus only. Keep Watchfire's business list unchanged.
+  const nexusMaps = [];
+  if (!isStarter()) for (const [key, name] of [["hq", "Bridge City HQ"], ["cozy", "Cozy"]]) {
+    try {
+      const agents = agentMap(repoDir(cfg, key));
+      if (agents) nexusMaps.push({ key, name, agents });
+    } catch { /* A malformed optional map must not interrupt the business dashboard. */ }
+  }
+  cache = { at: new Date().toISOString(), businesses: out, nexusMaps }; at = Date.now();
   return cache;
 }
 

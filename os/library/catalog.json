@@ -1,4 +1,14 @@
 {
+ "watermarks-remover": {
+  "what": "Cleans AI marks from text and files. The part we use is the invisible-Unicode text cleaner (zero-width and tag characters) run on text that goes out to people. The rest (C2PA and metadata stripping, the SynthID `stealer`, pixel removal, the after-every-write hook) is not approved for use",
+  "verdict": "Approved to sit in the library on the owner's OK (2026-12-10), NOT installed or enabled anywhere. SkillSpector 100/100 CRITICAL, DO NOT INSTALL (no-LLM run, several analyzers degraded, OSV blocked). Went through on the owner's OK, not on a scan. Owner's note: for anything sent out that Claude may ha",
+  "cost": "Free (MIT)"
+ },
+ "dimensional-drawing": {
+  "what": "Enes Ozturk's two skills: an Apple-style black-and-white dimensional drawing of a UI component or product (variable codes, slots not copy), and a companion that animates the sheet into a ~10 second film",
+  "verdict": "Approved (owner, 2026-12-09, on the scan): SkillSpector 0 SAFE and 29 CAUTION (false positive read), no network; the headless renderer's `npm install` downloads a browser, so run only with the owner's OK",
+  "cost": "Free (MIT)"
+ },
  "salon-website": {
   "what": "One of the eleven industry skills in odehofficial/claude-website-skills, copied alone: intake questions for a beauty, grooming or wellness business, what converts (visible prices, real portfolio, instant booking, stylist profiles, mobile first) and industry rules (no guaranteed results, consent for before/after photos, patch-test notices, cancellation policy, medical-style care for injectables and",
   "verdict": "Approved (owner, Nov 20): SkillSpector 0, 0 findings, 100% coverage; one markdown file, no scripts or hooks, copied unedited at `8d79a30`. In Web Forge, use it for the brief and the rules only: its fixed language-choice first reply and its `website-launch` handoff (Next.js, Vercel) don't apply, and ",
@@ -293,5 +303,60 @@
   "what": "Raphael Salaja's userinterface.wiki skill: 152 rules in 12 categories (the 12 animation principles for UI, snappy timing, exit animations, pseudo-elements, audio feedback, morphing icons, laws of UX, prefetching, typography, visual design), each with wrong and right code; reviews report `file:line`",
   "verdict": "Approved (owner's Green light, Nov 19): SkillSpector 36 from a reference to its long guide and wording matches. Markdown only (157 files); the skill folder copied at `256a954`, not the website",
   "cost": "Free (MIT)"
+ },
+ "supply-chain-risk-auditor": {
+  "what": "Audits a project's npm, PyPI and Go dependencies for supply-chain risk: advisories matched to the exact versions (OSV), the whole lockfile tree, abandoned or archived upstreams, npm publisher concentration and install-time scripts. Two stdlib Python scripts do the measuring so Claude never guesses a download count or a maintainer list",
+  "verdict": "Approved (owner's chat OK, 2026-12-09): SkillSpector didn't run (install blocked this session, `pypi.org`/`raw.githubusercontent.com` unreachable); manual read at `149d7b2` clean \u2014 stdlib only, read-only lookups, no hooks or MCP. Re-scan once SkillSpector can install",
+  "cost": "Free (CC BY-SA 4.0); needs Python 3.11+"
+ },
+ "static-analysis": {
+  "what": "Three skills: Semgrep fast pattern scans, CodeQL deep taint and data-flow analysis, and a SARIF reader that merges and de-duplicates results from any scanner. Claude picks rulesets, runs the scans in parallel and writes the findings",
+  "verdict": "Approved (owner's chat OK, 2026-12-09): SkillSpector didn't run (install blocked); manual read at `149d7b2` clean \u2014 shell/Python helpers run scanners locally, no hooks or MCP. CodeQL's terms limit free use to open-source/research: Semgrep only on private client repos unless CodeQL is licensed",
+  "cost": "Free (CC BY-SA 4.0); Semgrep and CodeQL are installed separately"
+ },
+ "differential-review": {
+  "what": "Security review of a code change (a pull request or commit range): reads the git history, estimates the blast radius, hunts for regressions and runs an adversarial pass, then writes a report",
+  "verdict": "Approved (owner's chat OK, 2026-12-09): SkillSpector didn't run (install blocked); manual read at `149d7b2` clean \u2014 instructions only, no scripts, hooks or MCP",
+  "cost": "Free (CC BY-SA 4.0)"
+ },
+ "security-baseline": {
+  "what": "Security floor for a website before launch and each quarter after: HTTPS and TLS, security headers (CSP, HSTS, frame, referrer, permissions), cookies, secrets handling, dependency alerts, a launch checklist and a header-by-header reference",
+  "verdict": "Approved (owner's chat OK, 2026-12-09): SkillSpector didn't run (install blocked); manual read at `9d281db` clean \u2014 two markdown files, no scripts, hooks or MCP",
+  "cost": "Free (MIT)"
+ },
+ "skill-scanner": {
+  "what": "A second scanner for agent skills: signature rules (YAML and YARA), behavioral data-flow tracing across scripts, and an optional model judge, for prompt injection, data exfiltration and malicious code. Scans one skill or a whole folder; pre-commit and CI use",
+  "verdict": "Approved (owner's chat OK, 2026-12-09): SkillSpector itself didn't run against it (install blocked); manual read at `86d13d3` clean \u2014 OSV/VirusTotal/LLM paths are all opt-in flags or need a key in `.env`, nothing reaches the network with a bare scan; its Go build hook is local-only and skipped when ",
+  "cost": "Free (Apache-2.0); optional LLM, VirusTotal and Cisco cloud checks need your own API keys and send content to those serv"
+ },
+ "gitleaks": {
+  "what": "Scans files and git history for leaked API keys, passwords and tokens; can run as a pre-commit hook so a secret never enters a commit. Single Go program",
+  "verdict": "Approved (owner's chat OK, 2026-12-09): licence, pin and hook-install read. Pin **`v8.30.1`** (2026-03-12), not the commit `5f6ec56` first queued \u2014 that commit is 29 commits past the last tagged release with no official checksum; v8.30.1's release binary has one. Hook just runs `gitleaks git --pre-c",
+  "cost": "Free (MIT)"
+ },
+ "brand-identity": {
+  "what": "Claude Code skill that designs a logo, typography and colour palette together as one system from one brief, measures them, shows options as identity cards and builds a brand guidelines kit",
+  "verdict": "Approved with required pins (owner's chat OK, 2026-12-09): every DO_NOT_INSTALL flag read line by line and confirmed benign (CA-bundle env read, Chrome switches, a `uv` re-exec) \u2014 full history in `reviews/brand-identity.md`. **Before first use:** install `fonttools[woff]==4.69.1`, `uharfbuzz==0.57.0",
+  "cost": "Free (MIT); about 0.9M input tokens and ~40 turns a full run (author's figure); Python 3.10+, a Chromium browser, uv"
+ },
+ "stageshow": {
+  "what": "Skill for convincing fake product UI: guidance, examples, React parts and scripts for animated product demos and bento grids on a landing page",
+  "verdict": "Approved (owner's chat OK, 2026-12-09): the 100-score scan reduces to \"372 files not inspected\" plus heuristic prose matches, no real finding; two full manual reads of `scripts/`, `kit/`, `playground/`, `teaching/`, `assets/` and `references/` found only a local Vite/headless-Chrome loop, no network",
+  "cost": "Free (MIT; third-party logos and icons keep their own licences)"
+ },
+ "industry-website-skills": {
+  "what": "The other ten skills from the same repo as salon-website: dentist, restaurant, gym, law firm, real estate, home services, consultant, e-commerce, plus `client-dashboard` (Supabase booking/admin) and `pricing-quote`",
+  "verdict": "Approved (owner's chat OK, 2026-12-09): the hold was workflow fit, never security \u2014 Nov 19's scan (100 from heuristics on plain text) and read (markdown only, nothing unsafe) already cleared it. Same caveat as salon-website: use each for its brief and industry rules only; the shared `website-launch`",
+  "cost": "Free (MIT)"
+ },
+ "astro-seo-website-builder": {
+  "what": "One command builds an Astro site for a service business: service and location pages, LocalBusiness/FAQ schema, `llms.txt`, Cloudflare Pages deploy, three agents (builder, SEO writer, auditor)",
+  "verdict": "Approved with required pins (owner's chat OK, 2026-12-09), after a second read resolved all three flags: the README's own `## License / MIT` line means it isn't actually unlicensed, just missing the formal file; the `curl \\",
+  "cost": "Free (MIT, stated in the README; no separate LICENSE file yet)"
+ },
+ "modern web guidance": {
+  "what": "Google Chrome's official skills: about 250 current web-platform guides (dialogs, popovers, container queries, view transitions, forms, accessibility, Core Web Vitals), a legacy-pattern AST scanner, and a Chrome-extensions skill",
+  "verdict": "Approved as the full live tool, not an offline-only wrapper (owner's chat OK, 2026-12-09): Nov 19 held it because the `npx -y modern-web-guidance@latest` CLI's code wasn't in this repo and looked unscannable. Re-investigated: that code is public in a separate repo, `GoogleChrome/modern-web-guidance-",
+  "cost": "Free (Apache-2.0)"
  }
 }

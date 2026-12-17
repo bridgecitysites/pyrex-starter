@@ -13,7 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { repoDir } from "./config.mjs";
+import { repoDir, REPOS, isStarter } from "./config.mjs";
 
 const SKIP = new Set([".git", "node_modules", ".venv", "venv", "__pycache__", ".next", ".cache", ".obsidian", ".claude", ".github"]);
 const SECRET = /(^|[\\/])(\.env[^\\/]*|.*secret.*|.*credential.*|.*token.*\.json|keys?\.json|.*\.pem|.*\.key|id_rsa.*|config\.json)$/i;
@@ -50,29 +50,76 @@ export function inside(cfg, key, rel) {
   return p;
 }
 
+// Website drafts in a list of files: folders with an index.html under sites/ or drafts/ (or the like). `strict` keeps only the
+// obvious site folders, for the lists of other businesses' sites.
+const SITE_DIR = /^(sites|drafts|site|public|web|www|store|pages)[-_.a-z0-9]*(\/|$)/i;   // also site-v2, site-v3 (a new version saved as a sibling folder)
+function findSites(files, strict) {
+  const sites = new Map();
+  for (const f of files) {
+    if (!/(^|\/)index\.html?$/i.test(f.path)) continue;
+    const dir = f.path.replace(/\/?index\.html?$/i, "");
+    if (/(^|\/)_versions(\/|$)/.test(dir)) continue;   // kept earlier versions belong to their draft, they are not drafts of their own
+    if (!SITE_DIR.test(dir) && (strict || dir.split("/").length > 3)) continue;
+    sites.set(dir, { dir, index: f.path, mtime: 0, title: dir.split("/").filter(Boolean).slice(-1)[0] || "site" });
+  }
+  for (const f of files) for (const s of sites.values()) if (!s.dir || f.path.startsWith(s.dir + "/")) s.mtime = Math.max(s.mtime, f.mtime);
+  // every page of each draft (index first): the canvas shows them side by side, like a whole store on one board
+  for (const st of sites.values()) st.pages = files.filter(f => /\.html?$/i.test(f.path) && (st.dir ? f.path.startsWith(st.dir + "/") && !f.path.slice(st.dir.length + 1).includes("/") : !f.path.includes("/")))
+    .sort((a, b) => (a.path === st.index ? -1 : b.path === st.index ? 1 : a.path.localeCompare(b.path))).slice(0, 8).map(f => f.path);
+  return [...sites.values()];
+}
+
+// Folders in the workspace that Pyrex doesn't list as a business but that are git repos (a new venture the owner started from the Forge,
+// like Cozy Party, Dec 10). The Studio can show their sites, read-only, next to the business's own. Nothing else treats them as businesses.
+let XC = { at: 0, ws: "", keys: [] };
+export function extraKeys(cfg) {
+  if (isStarter()) return [];
+  const ws = cfg.workspace; if (XC.ws === ws && Date.now() - XC.at < 15000) return XC.keys;
+  const keys = [];
+  try { for (const e of fs.readdirSync(ws, { withFileTypes: true })) { const k = e.name;
+    if (!e.isDirectory() || e.isSymbolicLink() || !/^[a-z0-9-]{1,40}$/.test(k) || k === "job-finder" || k === "pyrex" || REPOS.includes(k)) continue;
+    if (fs.existsSync(path.join(ws, k, ".git"))) keys.push(k); } } catch { /* no workspace yet */ }
+  XC = { at: Date.now(), ws, keys }; return keys;
+}
+// the ↻ button: look again right now instead of waiting for the 20 s caches
+export function bust() { XC.at = 0; OC.at = 0; }
+const NAMES = { hq: "HQ", websites: "Web Forge", marketing: "Marketing agency", "e-commerce": "E-commerce", clipping: "Clipping", "r-d": "R&D", "3d-model-house-tour": "3D House Tours" };
+function niceName(cfg, k) {
+  if (NAMES[k]) return NAMES[k];
+  for (const f of ["CLAUDE.md", "README.md"]) { try { const m = /^#\s+(.+)$/m.exec(fs.readFileSync(path.join(repoDir(cfg, k), f), "utf8")); if (m) { const n = m[1].split(/[:\u2014\u2013(]/)[0].trim(); if (n && n.length <= 40) return n; } } catch {} }
+  return k;
+}
+// Sites that live in the other businesses' folders (the Web Forge Studio lists them too, so a site started from the Forge shows up wherever it was saved)
+let OC = { at: 0, ws: "", list: [] };
+function otherSites(cfg, key) {
+  if (key !== "websites") return [];
+  if (OC.ws === cfg.workspace && Date.now() - OC.at < 20000) return OC.list;
+  const out = [];
+  for (const k of [...REPOS, ...extraKeys(cfg)]) {
+    if (k === key || k === "job-finder" || k === "skills-library" || k === "pyrex") continue;
+    const root = repoDir(cfg, k); if (!fs.existsSync(root)) continue;
+    const files = walk(root), bizName = niceName(cfg, k);
+    for (const st of findSites(files, true)) { st.biz = k; st.bizName = bizName; st._root = root; st._files = files; out.push(st); }
+  }
+  out.sort((a, b) => b.mtime - a.mtime);
+  const list = out.slice(0, 12);
+  for (const st of list.slice(0, 3)) st.versions = versionsFor(st._root, st, st._files);
+  for (const st of list) { delete st._root; delete st._files; }
+  OC = { at: Date.now(), ws: cfg.workspace, list }; return list;
+}
+
 // What the Studio can show for a business: website drafts (folders with an index.html under sites/ or drafts/),
 // any other HTML pages, and the files changed most recently.
 export function studio(cfg, key) {
   const root = repoDir(cfg, key);
   if (!fs.existsSync(root)) return { ok: false, error: "That business's folder isn't on this PC yet." };
   const files = walk(root); track(cfg, key, root, files);
-  const sites = new Map();
-  for (const f of files) {
-    if (!/(^|\/)index\.html?$/i.test(f.path)) continue;
-    const dir = f.path.replace(/\/?index\.html?$/i, "");
-    if (/(^|\/)_versions(\/|$)/.test(dir)) continue;   // kept earlier versions belong to their draft, they are not drafts of their own
-    if (!/^(sites|drafts|site|public|web|www|store|pages)(\/|$)/i.test(dir) && dir.split("/").length > 3) continue;
-    sites.set(dir, { dir, index: f.path, mtime: 0, title: dir.split("/").filter(Boolean).slice(-1)[0] || "site" });
-  }
-  for (const f of files) for (const s of sites.values()) if (!s.dir || f.path.startsWith(s.dir + "/")) s.mtime = Math.max(s.mtime, f.mtime);
+  const all = findSites(files, false);
   const recent = files.filter(f => TEXT.test(f.path) || MEDIA.test(f.path)).sort((a, b) => b.mtime - a.mtime).slice(0, 40);
-  // every page of each draft (index first): the canvas shows them side by side, like a whole store on one board
-  for (const st of sites.values()) st.pages = files.filter(f => /\.html?$/i.test(f.path) && (st.dir ? f.path.startsWith(st.dir + "/") && !f.path.slice(st.dir.length + 1).includes("/") : !f.path.includes("/")))
-    .sort((a, b) => (a.path === st.index ? -1 : b.path === st.index ? 1 : a.path.localeCompare(b.path))).slice(0, 8).map(f => f.path);
-  const list = [...sites.values()].sort((a, b) => b.mtime - a.mtime).slice(0, 60);
+  const list = all.sort((a, b) => b.mtime - a.mtime).slice(0, 60);
   for (const st of list.slice(0, 8)) st.versions = versionsFor(root, st, files);   // earlier versions of the most recent drafts (kept folders, then git history)
-  return { ok: true, key, pk: previewKey(cfg), now: Date.now(), kind: sites.size ? "site" : "files",
-    sites: list, recent, board: board(root, files) };
+  return { ok: true, key, pk: previewKey(cfg), now: Date.now(), kind: all.length ? "site" : "files",
+    sites: list, others: otherSites(cfg, key), recent, board: board(root, files) };
 }
 
 // ---------- earlier versions of a draft (owner, Dec 10: "organize the iterations, so I can pick them from the dropdown") ----------

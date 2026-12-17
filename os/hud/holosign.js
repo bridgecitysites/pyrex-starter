@@ -12,6 +12,16 @@
   const PYFLAME = [[256, 100], [330, 230], [318, 330], [256, 370], [194, 330], [182, 250], [214, 170], [238, 226]].map(([x, y]) => [(x - 182) / 148, (y - 100) / 270]);
   const poly = (g, pts, x, y, w, h) => { g.beginPath(); pts.forEach(([u, v], i) => g[i ? "lineTo" : "moveTo"](x + u * w, y + v * h)); g.closePath(); g.fill(); };
   const SHAPES = {
+    nexus(g, W, H) {
+      g.save(); g.translate(W / 2, H / 2); g.lineWidth = H * .035;
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3, x = Math.cos(a) * H * .76, y = Math.sin(a) * H * .43;
+        g.beginPath(); g.moveTo(0, 0); g.lineTo(x, y);
+        g.lineTo(Math.cos(a + Math.PI / 3) * H * .76, Math.sin(a + Math.PI / 3) * H * .43);
+        g.stroke(); g.beginPath(); g.arc(x, y, H * .085, 0, 2 * Math.PI); g.fill();
+      }
+      g.restore();
+    },
     forge(g, W, H) {   // anvil body (from the old button's path), Pyrex's flame on top
       const sx = W / 122, sy = (H * .6) / 35, ox = W * .01, oy = H * .4 - 27 * sy;
       g.save(); g.translate(ox, oy); g.scale(sx, sy);
@@ -51,6 +61,7 @@
   };
   const LOOK = {   // dot colours: edge, inside, word; glow behind
     forge: { edge: "255,150,90", fill: "255,70,60", word: "255,235,215", glow: "255,50,40", hot: "255,200,90" },
+    nexus: { edge: "146,255,237", fill: "56,177,168", word: "203,255,246", glow: "42,210,186" },
     ws: { edge: "150,210,255", fill: "90,150,210", word: "225,242,255", glow: "80,150,230" },
     brain: { edge: "185,120,255", fill: "45,20,70", word: "232,215,255", glow: "120,50,220", dark: true },
     lantern: { edge: "255,205,120", fill: "224,150,40", word: "255,240,212", glow: "240,160,40", hot: "255,236,170" },
@@ -124,6 +135,7 @@
     for (const s of signs) draw(s, t);
   }
   function init() {
+    add(document.getElementById("nexusbtn"), "nexus", "THE NEXUS");
     add(document.getElementById("forgebtn"), "forge", "THE FORGE");
     add(document.getElementById("wsbtn"), "ws", "WATCHFIRE");
     add(document.getElementById("brainbtn"), "brain", "AMATERASU");

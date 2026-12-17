@@ -17,13 +17,14 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const ago = (ms) => { const s = Math.round((Date.now() - ms) / 1000); return s < 60 ? `${s}s ago` : s < 3600 ? `${Math.round(s / 60)}m ago` : new Date(ms).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
 const termHome = document.createComment("terminal home (studio)");
 
-let S = null, key = null, since = 0, timer = 0, view = null, follow = true, acts = [], evSeq = 0, lastEv = 0;   // view: { kind: "site", dir, index } | { kind: "file", path }
+let S = null, key = null, since = 0, timer = 0, view = null, follow = true, acts = [], evSeq = 0, lastEv = 0, subOpen = false, listOpen = false, treeOpen = new Set(), xsince = 0, listAt = 0, listSig = "", pics = [];   // view: { kind: "site", dir, index } | { kind: "file", path }
 
 export function html(b) {
   return `<div class="wstudio" data-studio="${esc(b.key)}">
     <section class="st-live">
       <div class="st-bar"><span class="st-dot" aria-hidden="true"></span><b class="st-title">Live</b>
-        <select class="st-pick" aria-label="What to watch"></select>
+        <div class="st-pickwrap"><button type="button" class="st-pickbtn" data-stpick aria-haspopup="true" aria-expanded="false" aria-label="What to watch"></button><div class="st-tree" role="tree" aria-label="What to watch" hidden></div></div>
+        <button type="button" class="mini st-relist" data-stlist title="Look for new sites and versions now" aria-label="Refresh the list of sites">↻</button>
         <label class="st-follow" title="Jump to whatever Claude is changing"><input type="checkbox" data-stfollow ${store("pyrex.studio.follow") === false ? "" : "checked"}> Follow</label>
         <button type="button" class="mini" data-streload>Reload</button>
         <button type="button" class="mini st-popbtn" data-stpop="skills" aria-expanded="false" title="Turn skills on or off for ${esc(b.name)}">Skills</button>
@@ -36,28 +37,50 @@ export function html(b) {
     </section>
     <section class="st-side">
       <div class="st-term" id="studioterm"></div>
+      ${b.key === "job-finder" ? "" : `<details class="st-review" style="max-height:48%;overflow:auto;padding:.45rem">
+        <summary style="cursor:pointer">Peer review · Codex + Claude Code</summary>
+        <p class="st-note">Share the text below with both assistants for three turns on your existing accounts. Usage limits and charges may apply. Remove private details first.</p>
+        <textarea data-pairbrief rows="4" maxlength="24000" aria-label="Shared review brief" placeholder="What should they review?" style="box-sizing:border-box;width:100%;resize:vertical;color:inherit;background:transparent"></textarea>
+        <button type="button" class="mini" data-pair="excerpt">Add canvas source</button>
+        <button type="button" class="mini" data-pair="start">Start review</button>
+        <button type="button" class="mini" data-pair="stop" hidden>Stop</button>
+        <p role="status" class="st-note" data-pairmsg></p>
+        <div data-pairlog style="white-space:pre-wrap;overflow-wrap:anywhere;user-select:text"></div>
+        <button type="button" class="mini" data-pair="use" hidden>Draft message from plan</button>
+      </details>`}
       <form class="st-talk" autocomplete="off">
-        <input type="text" placeholder="Tell Claude what to build or change in ${esc(b.name)}…" aria-label="Message to Claude Code in ${esc(b.name)}">
+        <input type="text" placeholder="Tell ${engine() === "codex" ? "Codex" : "Claude"} what to build or change in ${esc(b.name)}…" aria-label="Message to ${engine() === "codex" ? "Codex" : "Claude Code"} in ${esc(b.name)}">
+        <button type="button" class="icon st-attach" data-stattach title="Add a picture (or paste or drop one here)" aria-label="Add a picture">📎</button>
         <button type="button" class="icon st-mic" title="Talk (press again to stop)" aria-label="Talk">🎙</button>
         <button type="submit" class="btn yes">Send</button>
       </form>
+      <input type="file" class="st-picin" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden>
+      <div class="st-chips" aria-live="polite"></div>
       <div class="st-skills" aria-live="polite"></div>
-      <p class="st-note wmuted">Goes to the Claude Code session above, as your own message. It works under ${esc(b.name)}'s own rules and asks you in the session before anything risky.</p>
+      <p class="st-note wmuted">Goes to the ${engine() === "codex" ? "Codex" : "Claude Code"} session above, as your own message. Add pictures with 📎, paste, or drop. It works under ${esc(b.name)}'s own rules and asks you in the session before anything risky.</p>
     </section></div>`;
 }
 
 // ---------- mount / release ----------
 export async function mount(b) {
   release();
-  key = b.key; follow = store("pyrex.studio.follow") !== false; view = store("pyrex.studio.view." + key); acts = []; evSeq = 0; lastEv = 0;
+  key = b.key; follow = store("pyrex.studio.follow") !== false; view = store("pyrex.studio.view." + key); acts = []; evSeq = 0; lastEv = 0; subOpen = false; listOpen = false; try { treeOpen = new Set(JSON.parse(localStorage.getItem("pyrex.studio.tree") || "[]")); } catch { treeOpen = new Set(); } xsince = 0; listAt = Date.now(); listSig = ""; pics = [];
   const root = $(`.wstudio[data-studio="${key}"]`); if (!root) return;
+  if ($("[data-pairbrief]",root)) { $("[data-pairbrief]",root).value=reviewThreads.get(key)?.brief||""; renderReview(); }
   root.addEventListener("change", onChange); root.addEventListener("click", onClick); root.addEventListener("input", (e) => { if (e.target.matches("[data-skpq]")) { skq = e.target.value; const h = $(".skp-hits"); if (h) h.innerHTML = skpHits(); } }); $(".st-talk", root).addEventListener("submit", onTalk);
+  // pictures: paste into the message box, or drop on the side panel (the terminal takes its own)
+  root.addEventListener("paste", (e) => { if (!e.target.matches || !e.target.matches(".st-talk input")) return; const f = HUD().pictures ? HUD().pictures(e.clipboardData) : []; if (!f.length) return; e.preventDefault(); addPics(f); });
+  const overSide = (e) => e.target.closest && e.target.closest(".st-side") && !e.target.closest(".termpane");
+  root.addEventListener("dragover", (e) => { if (overSide(e) && [...((e.dataTransfer || {}).types || [])].includes("Files")) { e.preventDefault(); root.querySelector(".st-side").classList.add("dropping"); } });
+  root.addEventListener("dragleave", (e) => { if (e.target === root.querySelector(".st-side")) e.target.classList.remove("dropping"); });
+  root.addEventListener("drop", (e) => { const sd = root.querySelector(".st-side"); sd && sd.classList.remove("dropping"); if (!overSide(e)) return; const f = HUD().pictures ? HUD().pictures(e.dataTransfer) : []; if (!f.length) return; e.preventDefault(); addPics(f); });
   await refresh(true);
   await dock();
   clearInterval(timer); timer = setInterval(poll, 1500);
 }
 // put the live terminals back where they live and stop watching (called before the Watchfire redraws or closes)
 export function release() {
+  currentReview?.abort();
   clearInterval(timer); timer = 0; key = null; fitted = false; document.body.classList.remove("studio-big");
   dockedId = null; undock(); pop = null; SK = null;
 }
@@ -71,11 +94,12 @@ async function dock() {
   try {
     const box = $("#studioterm"), d = $("#termdrawer"); if (!box || !d) return;
     const tabs = await jget("/api/term").catch(() => null);
-    const mine = tabs && tabs.tabs ? tabs.tabs.filter(t => t.repo === key && !t.ended).pop() : null;
+    const mine = tabs && tabs.tabs ? (engine() === "codex" ? recipient(tabs.tabs) : tabs.tabs.filter(t => t.repo === key && t.engine !== "codex" && !t.ended).pop()) : null;
     if (!tabs || !tabs.available || !tabs.available.ok) { dockedId = null; undock(); box.innerHTML = `<p class="wmuted">Terminals inside the window aren't set up on this PC yet (the installer's terminal step). The live square still works; use the Forge or "Open Claude Code here" to work.</p>`; return; }
+    if (!mine && engine() === "codex") { dockedId = null; undock(); box.innerHTML = `<button type="button" class="btn yes" data-ststart>Start Codex here</button>`; return; }
     if (!mine) { dockedId = null; undock(); box.innerHTML = `<div class="st-start"><p>No Claude Code session is open in this business yet.</p><button type="button" class="btn yes" data-ststart>Start Claude Code here</button></div>`; return; }
     box.innerHTML = ""; if (!termHome.parentNode) d.before(termHome); box.append(d); d.classList.add("docked", "studio"); d.hidden = false;
-    dockedId = mine.id;
+    dockedId = mine.id; dockEngine = mine.engine;
     if (HUD().selectTab) HUD().selectTab(mine.id);
     requestAnimationFrame(() => HUD().fit && HUD().fit());
     return mine.id;
@@ -86,13 +110,13 @@ async function dock() {
 async function syncTerm() {
   if (docking) return;
   const live = HUD().tabs ? HUD().tabs() : [];
-  if (dockedId) { const u = live.find(x => x.id === dockedId); if (!u || u.ended) { dockedId = null; await dock(); } return; }
+  if (dockedId) { const u = live.find(x => x.id === dockedId); if (!u || u.ended || dockEngine !== engine()) { dockedId = null; await dock(); } return; }
   const box = $("#studioterm"); if (!box) return;
-  if (box.querySelector("[data-ststart]") && !box.querySelector("[data-ststart]").disabled) { const r = await jget("/api/term").catch(() => null); if (r && r.tabs && r.tabs.some(t => t.repo === key && !t.ended)) await dock(); }
+  if (box.querySelector("[data-ststart]") && !box.querySelector("[data-ststart]").disabled) { const r = await jget("/api/term").catch(() => null); if (r && r.tabs && r.tabs.some(t => t.repo === key && t.engine === engine() && !t.ended)) await dock(); }
 }
 async function session(startIfNone) {
   const tabs = await jget("/api/term").catch(() => null);
-  const mine = tabs && tabs.tabs ? tabs.tabs.filter(t => t.repo === key && !t.ended).pop() : null;
+  const mine = tabs && tabs.tabs ? (engine() === "codex" ? recipient(tabs.tabs) : tabs.tabs.filter(t => t.repo === key && t.engine !== "codex" && !t.ended).pop()) : null;
   if (mine) return mine.id;
   if (!startIfNone || !HUD().startSession) return null;
   const id = await HUD().startSession(key, ""); await dock(); return id;
@@ -101,16 +125,29 @@ async function session(startIfNone) {
 // ---------- what to show ----------
 // view: { kind: "site", dir, index, pages } a website draft, every page of it | { kind: "board" } everything the business
 // makes, as cards | { kind: "file", path } one file, as it's written
-const verView = (st, v) => ({ kind: "site", dir: st.dir, index: v.index, pages: v.pages, ver: { id: v.id, type: v.type, label: v.label, sha: v.sha || "", when: v.when }, ref: v.sha || "" });
-const siteView = (st) => ({ kind: "site", dir: st.dir, index: st.index, pages: st.pages && st.pages.length ? st.pages : [st.index] });
+const verView = (st, v) => ({ kind: "site", biz: st.biz || key, dir: st.dir, index: v.index, pages: v.pages, ver: { id: v.id, type: v.type, label: v.label, sha: v.sha || "", when: v.when }, ref: v.sha || "" });
+const siteView = (st) => ({ kind: "site", biz: st.biz || key, dir: st.dir, index: st.index, pages: st.pages && st.pages.length ? st.pages : [st.index] });
+// Dec 10 (owner): the Web Forge list also holds sites that were saved in another business's folder (Cozy Party's site/), read-only here.
+// Each site says which business it lives in (biz); the plain ones are this business's own.
+// A new version saved as a sibling folder (site, site-v2, site-v3) is one site with three versions, not three sites (Cozy Party, Dec 11).
+// A version is a sibling folder with the same name plus -v2, -v3 (or _v2), or -final, -new, -old, -alt, -draft, -copy, -backup, -wip, -b to -e.
+const VSUF = /^(.+?)[-_]?(v\d+(?:\.\d+)?|final|new|old|alt|draft|copy|backup|wip|[b-e])$/i;
+const famOf = (sites) => { const by = new Map(sites.map(x => [(x.biz || key) + "|" + x.dir, x]));
+  for (const x of sites) { const m = VSUF.exec(x.dir || ""); if (!m) continue;
+    const b = by.get((x.biz || key) + "|" + m[1]); if (b && b !== x && !b.base) { const n = /^v(\d+(?:\.\d+)?)$/i.exec(m[2]); x.base = b.dir; x.vn = n ? parseFloat(n[1]) : 1000; x.vl = n ? "v" + n[1] : m[2].toLowerCase(); (b.family = b.family || []).push(x); } }
+  for (const b of sites) if (b.family) b.family.sort((p, q) => p.vn - q.vn || p.vl.localeCompare(q.vl)); };
+const norm = (r) => { for (const x of r.sites) x.biz = key; r.sites = r.sites.concat(r.others || []); famOf(r.sites); return r; };
+const siteOf = (dir, biz) => S && S.sites.find(x => x.dir === dir && (x.biz || key) === (biz || key));
+const vk = () => (view && view.biz) || key;
+const own = (x) => (x.biz || key) === key;
 async function refresh(first) {
   const k = key; const r = await jget(`/api/studio/${k}`).catch(() => null); if (k !== key) return;
   if (!r || !r.ok) { setState((r && r.error) || "Couldn't read the files."); return; }
-  S = r; if (first) since = r.now;
-  const ok = view && (view.kind === "board" || (view.kind === "site" && r.sites.some(s => s.dir === view.dir)) || (view.kind === "file" && r.recent.some(f => f.path === view.path)));
-  if (!ok) view = r.sites.length ? siteView(r.sites[0]) : r.board.length ? { kind: "board" } : r.recent.length ? { kind: "file", path: r.recent[0].path } : null;
-  else if (view.kind === "site" && !view.ver) view = siteView(r.sites.find(s => s.dir === view.dir));
-  else if (view.kind === "site" && view.ver && !(r.sites.find(s => s.dir === view.dir) || { versions: [] }).versions.some(x => x.id === view.ver.id)) view = siteView(r.sites.find(s => s.dir === view.dir));   // that version is gone
+  S = norm(r); listSig = sigOf(S); if (first) since = r.now;
+  const ok = view && (view.kind === "board" || (view.kind === "site" && r.sites.some(s => s.dir === view.dir && (s.biz || key) === (view.biz || key))) || (view.kind === "file" && r.recent.some(f => f.path === view.path)));
+  if (!ok) view = r.sites.length ? siteView(r.sites.find(own) || r.sites[0]) : r.board.length ? { kind: "board" } : r.recent.length ? { kind: "file", path: r.recent[0].path } : null;
+  else if (view.kind === "site" && !view.ver) view = siteView(siteOf(view.dir, view.biz));
+  else if (view.kind === "site" && view.ver && !(siteOf(view.dir, view.biz) || { versions: [] }).versions.some(x => x.id === view.ver.id)) view = siteView(siteOf(view.dir, view.biz));   // that version is gone
   picker(); feed(r.recent.slice(0, 14)); show(); setState("Live · watching for changes");
 }
 const short = (ms) => new Date(ms).toLocaleDateString([], { month: "short", day: "numeric" });
@@ -121,15 +158,60 @@ function verBar(box) {
   box.insertAdjacentHTML("afterbegin", `<div class="st-verbar" role="status"><b>${v.type === "kept" ? "📌 Kept version" : "↶ Earlier version"}</b> ${esc(v.label)}${v.type === "git" ? ` <span class="wmuted">(${esc(when)} · ${esc(v.sha.slice(0, 7))})</span>` : ""} · read-only
     <button type="button" class="mini" data-stver="back">Back to current</button><button type="button" class="mini" data-stver="restore" title="Fills your message to Claude; you press Send">Ask Claude to bring it back</button></div>`);
 }
+// Dec 16 (owner): one collapsible list. Every site is one row with its OWN "＋ n" that opens that site's versions (folders like site-v3.5, kept and
+// earlier versions) right under it; "One file…" has one too. Nothing is open until you open it, and a site you pick stays open.
+const ref = (st) => (st.biz || key) + "|" + st.dir;
+const nvOf = (st) => (st.versions || []).length + (st.family || []).length;
+function curLabel() {
+  if (!view) return "Choose what to watch";
+  if (view.kind === "board") return "Everything, as a board";
+  if (view.kind === "file") return "One file · " + String(view.path || "").split("/").pop();
+  const st = siteOf(view.dir, view.biz); const base = st && st.base ? siteOf(st.base, st.biz) : st;
+  const tag = view.ver ? "earlier version" : st && st.base ? st.vl : "";
+  return ((st && !own(st) ? (st.bizName || st.biz) + " · " : "") + (base ? base.dir : view.dir || "(the main page)")) + (tag ? " · " + tag : "");
+}
 function picker() {
-  const sel = $(".st-pick"); if (!sel || !S) return;
-  const opt = (v, label, on) => `<option value="${esc(v)}" ${on ? "selected" : ""}>${esc(label)}</option>`;
-  const here = (st) => view && view.kind === "site" && view.dir === st.dir && !view.ver;
+  const btn = $(".st-pickbtn"), tree = $(".st-tree"); if (!btn || !tree || !S) return;
+  const on = (c) => c ? " on" : "";
   const name = (st) => st.dir || "(the main page)";
-  // Dec 10 (owner): every draft, then its earlier versions underneath: the ones he told Claude to keep, then the draft's own history
-  const groups = S.sites.map(st => `<optgroup label="${esc(name(st))}">${opt("site:" + st.dir, `Current${st.pages && st.pages.length > 1 ? ` · ${st.pages.length} pages` : ""}`, here(st))}${(st.versions || []).map(v => opt("ver:" + st.dir + "|" + v.id, `${v.type === "kept" ? "📌 Kept" : "↶ Earlier"} · ${v.type === "git" ? short(v.when) + " · " : ""}${v.label}`, view && view.ver && view.dir === st.dir && view.ver.id === v.id)).join("")}</optgroup>`).join("");
-  sel.innerHTML = (S.board.length ? opt("board:", "Everything, as a board", view && view.kind === "board") : "") + groups
-    + `<optgroup label="One file">${S.recent.slice(0, 20).map(f => opt("file:" + f.path, f.path, view && view.kind === "file" && view.path === f.path)).join("")}</optgroup>`;
+  const famActive = (st) => view && view.kind === "site" && (view.biz || key) === (st.biz || key) && (view.dir === st.dir || (st.family || []).some(f => f.dir === view.dir));
+  const go = (v, label, active, cls = "st-kid") => `<button type="button" class="${cls}${on(active)}" role="treeitem" data-stgo="${esc(v)}">${esc(label)}</button>`;
+  const siteRow = (st, inOther) => {
+    const k = ref(st), n = nvOf(st), open = n && treeOpen.has(k), act = famActive(st);
+    const label = `${inOther ? (st.bizName || st.biz) + " · " : ""}${name(st)}${st.pages && st.pages.length > 1 ? ` · ${st.pages.length} pages` : ""}`;
+    let kids = "";
+    if (open) {
+      const fam = st.family || [], gv = st.versions || [];
+      kids = `<div class="st-kids" role="group">` + go("cur:" + k, fam.length ? `v1 · ${st.dir}` : "Current", view && view.kind === "site" && view.dir === st.dir && !view.ver)
+        + fam.map(f => go("site:" + ref(f), `${f.vl} · ${f.dir}`, view && view.kind === "site" && view.dir === f.dir && (view.biz || key) === (f.biz || key))).join("")
+        + gv.map(v => go("ver:" + k + "|" + v.id, `${v.type === "kept" ? "📌 Kept" : "↶ Earlier"} · ${v.type === "git" ? short(v.when) + " · " : ""}${v.label}`, view && view.ver && view.ver.id === v.id && view.dir === st.dir)).join("") + `</div>`;
+    }
+    return `<div class="st-trow${on(act)}">${go("site:" + k, label, act, "st-tgo")}${n ? `<button type="button" class="st-tplus" data-sttoggle="${esc(k)}" aria-expanded="${open ? "true" : "false"}" title="${open ? "Hide" : "Show"} the ${n} version${n > 1 ? "s" : ""} of ${esc(name(st))}">${open ? "−" : "＋"} ${n}</button>` : ""}</div>${kids}`;
+  };
+  const mine = S.sites.filter(x => own(x) && !x.base), others = S.sites.filter(x => !own(x) && !x.base);
+  let h = "";
+  if (S.board.length) h += `<div class="st-trow${on(view && view.kind === "board")}">${go("board:", "Everything, as a board", view && view.kind === "board", "st-tgo")}</div>`;
+  if (mine.length) h += `<div class="st-tgrp">Sites in this business</div>` + mine.map(st => siteRow(st, false)).join("");
+  if (others.length) h += `<div class="st-tgrp">Sites in other businesses</div>` + others.map(st => siteRow(st, true)).join("");
+  if (S.recent.length) {
+    const open = treeOpen.has("files"), files = S.recent.slice(0, 40);
+    h += `<div class="st-tgrp">Files</div><div class="st-trow${on(view && view.kind === "file")}">${go("files:", `One file… (${files.length} recent)`, view && view.kind === "file", "st-tgo")}<button type="button" class="st-tplus" data-sttoggle="files" aria-expanded="${open}" title="${open ? "Hide" : "Show"} the ${files.length} recent files">${open ? "−" : "＋"} ${files.length}</button></div>`;
+    if (open) { const groups = new Map(); for (const f of files) { const d = f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/")) : "(top level)"; (groups.get(d) || groups.set(d, []).get(d)).push(f); }
+      h += `<div class="st-kids" role="group">` + [...groups].map(([d, fs]) => `<div class="st-fold">${esc(d)}</div>` + fs.map(f => go("file:" + f.path, f.path.slice(f.path.lastIndexOf("/") + 1), view && view.kind === "file" && view.path === f.path)).join("")).join("") + `</div>`; }
+  }
+  btn.textContent = curLabel() + " ▾"; btn.setAttribute("aria-expanded", listOpen ? "true" : "false");
+  tree.hidden = !listOpen; if (listOpen) tree.innerHTML = h || '<div class="st-tgrp">Nothing to watch yet</div>'; else tree.innerHTML = "";
+}
+function choose(v) {
+  const at = (x) => { const i = x.indexOf("|"); return siteOf(x.slice(i + 1), x.slice(0, i)); };
+  if (v === "board:") view = { kind: "board" };
+  else if (v === "files:") { view = S.recent.length ? { kind: "file", path: S.recent[0].path } : null; treeOpen.add("files"); }
+  else if (v.startsWith("site:")) { const s2 = at(v.slice(5)); view = s2 ? siteView(s2) : null; const base = s2 && (s2.base ? siteOf(s2.base, s2.biz) : s2); if (base && nvOf(base)) treeOpen.add(ref(base)); }
+  else if (v.startsWith("cur:")) { const s2 = at(v.slice(4)); view = s2 ? siteView(s2) : null; if (s2) treeOpen.add(ref(s2)); }
+  else if (v.startsWith("ver:")) { const r2 = v.slice(4), i = r2.lastIndexOf("|"), s2 = at(r2.slice(0, i)), ver = s2 && (s2.versions || []).find(x => x.id === r2.slice(i + 1)); view = ver ? verView(s2, ver) : null; if (s2) treeOpen.add(ref(s2)); }
+  else if (v.startsWith("file:")) { view = { kind: "file", path: v.slice(5) }; treeOpen.add("files"); }
+  try { localStorage.setItem("pyrex.studio.tree", JSON.stringify([...treeOpen])); } catch {}
+  listOpen = false; xsince = 0; picker(); show();
 }
 const KIND = { added: ["+", "added", "New"], changed: ["~", "changed", "Edited"], removed: ["−", "removed", "Removed"] };
 const sz = (n) => n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`;
@@ -151,8 +233,8 @@ function feed(list) {
   ul.innerHTML = head + (rows ? rows + `<li class="st-feedh"><b>Earlier</b></li>` : "") + recent;
   for (const e of acts) e.fresh = false;
 }
-const previewURL = (rel) => `/preview/${S.pk}/${key}/${view && view.kind === "site" && view.ref ? "@" + view.ref + "/" : ""}${rel.split("/").map(encodeURIComponent).join("/")}`;   // an earlier commit is read straight from git (bridge: /@sha/)
-const vkey = () => !view ? "" : view.kind === "site" ? "site:" + view.dir + (view.ver ? "@" + view.ver.id : "") : view.kind === "board" ? "board" : "file:" + view.path;
+const previewURL = (rel) => `/preview/${S.pk}/${vk()}/${view && view.kind === "site" && view.ref ? "@" + view.ref + "/" : ""}${rel.split("/").map(encodeURIComponent).join("/")}`;   // an earlier commit is read straight from git (bridge: /@sha/)
+const vkey = () => !view ? "" : view.kind === "site" ? "site:" + (view.biz && view.biz !== key ? view.biz + ":" : "") + view.dir + (view.ver ? "@" + view.ver.id : "") : view.kind === "board" ? "board" : "file:" + view.path;
 async function show(reloadOnly) {
   const box = $(".st-view"); if (!box || !S) return;
   store("pyrex.studio.view." + key, view);
@@ -307,11 +389,11 @@ async function shots(box, v, again) {
   if (shootAgain && box.isConnected) { shootAgain = false; shots(box, v, true); }
 }
 async function shoot(box, v, again) {
-  const k = key;
+  const k = key, kb = vk();   // kb: the business folder the page lives in (a site saved in another business's folder)
   await Promise.all(boards.filter(b => b.kind === "shot").map(async (b) => {
     const fig = box.querySelector(`[data-b="${CSS.escape(b.id)}"]`); if (!fig) return;
     const tag = fig.querySelector(".st-shot"); if (tag) tag.textContent = before ? " · before" : again ? " · updating" : shotURLs[b.id] ? "" : " · taking the picture…";
-    const r = await fetch(`/api/studio/${k}/shot?path=${encodeURIComponent(b.page)}&dev=${b.dev}${before ? "&before=1" : ""}`, { headers: { "x-pyrex-token": TOKEN } }).catch(() => null);
+    const r = await fetch(`/api/studio/${kb}/shot?path=${encodeURIComponent(b.page)}&dev=${b.dev}${before ? "&before=1" : ""}`, { headers: { "x-pyrex-token": TOKEN } }).catch(() => null);
     if (k !== key || !fig.isConnected) return;
     if (!r || !r.ok) { const j = r ? await r.json().catch(() => ({})) : {}; if (tag) tag.textContent = " · " + (j.error || "couldn't take the picture"); if (r && r.status === 501) store("pyrex.studio.canvas", "live"); return; }
     const h = Number(r.headers.get("X-Page-Height")) || b.h, url = URL.createObjectURL(await r.blob());
@@ -380,7 +462,7 @@ function wire(box) {
 // Point and tell: the bridge opens the page at that device's size and names what's at the spot
 async function point(box, b, x, y, w) {
   setState("Looking at what's there…");
-  const r = await jget(`/api/studio/${key}/point?path=${encodeURIComponent(b.page)}&dev=${b.dev}&x=${Math.round(x)}&y=${Math.round(y)}`).catch(() => null);
+  const r = await jget(`/api/studio/${vk()}/point?path=${encodeURIComponent(b.page)}&dev=${b.dev}&x=${Math.round(x)}&y=${Math.round(y)}`).catch(() => null);
   if (!r || !r.ok) { setState((r && r.error) || "Couldn't tell what's there."); return; }
   const dev = (DEVICES.find(d => d[0] === b.dev) || [0, "Desktop"])[1], what = `the ${r.kind}${r.words ? ` “${r.words.slice(0, 70)}${r.words.length > 70 ? "…" : ""}”` : ""}${r.where ? ` in ${r.where}` : r.heading && r.heading !== r.words ? ` in the “${r.heading}” section` : ""}`;
   const label = `${pageName(b.page)} (${dev}): ${what}`;
@@ -399,14 +481,44 @@ function onTool(t) {
     if (z === "in") zoomAt(box, 1.25, r.width / 2, r.height / 2); else if (z === "out") zoomAt(box, 1 / 1.25, r.width / 2, r.height / 2); else { box.dataset.autofit = z === "fit" ? "1" : "0"; fit(box, z === "fit" ? "all" : z); } return true; }
   if (t.dataset.stfocus !== undefined) { const st = $(".wstudio"); const on = !st.classList.contains("big"); st.classList.toggle("big", on); document.body.classList.toggle("studio-big", on); t.textContent = on ? "⤡ Back" : "⤢ Big view"; return true; }
   if (t.dataset.stboard !== undefined) { view = { kind: "board" }; picker(); show(); return true; }
+  if (t.dataset.stlist !== undefined) { refreshList(true); return true; }
+  if (t.dataset.stattach !== undefined) { const f = $(".st-picin"); if (f) f.click(); return true; }
+  if (t.dataset.stunpic !== undefined) { const p = pics[+t.dataset.stunpic]; if (p) { URL.revokeObjectURL(p.url); pics.splice(+t.dataset.stunpic, 1); chips(); } return true; }
   return false;
 }
 addEventListener("keydown", (e) => { if (e.key === "Escape" && pop) { popClose(); return; } if (e.key === "Escape" && document.body.classList.contains("studio-big")) { const b = $("[data-stfocus]"); if (b) onTool(b); } });
 
+// The list of sites looks for new sites and versions by itself every 30 s (and when ↻ is pressed); it only redraws when something changed,
+// and never while the list is open.
+const sigOf = (r) => r.sites.map(x => [x.biz, x.dir, (x.versions || []).length, (x.pages || []).length].join(":")).join("|");
+async function refreshList(manual) {
+  listAt = Date.now(); const k = key;
+  const f = await jget(`/api/studio/${k}${manual ? "?fresh=1" : ""}`).catch(() => null); if (!f || !f.ok || k !== key) { if (manual) setState("Couldn't refresh the list."); return; }
+  const n = norm(f), sig = sigOf(n);
+  if (sig === listSig && !manual) return;
+  const first = !listSig; listSig = sig; S = n;
+  if (!manual && listOpen) { listSig = ""; return; }
+  picker(); if (manual) setState(first ? "List is up to date." : "List refreshed.");
+}
 // ---------- live ----------
+// A site that lives in another business's folder isn't covered by this business's change feed: ask that folder directly
+async function xPoll() {
+  const b = view.biz, dir = view.dir, ix = view.index;
+  const r = await jget(`/api/studio/${b}/changes?since=${xsince || Date.now()}&ev=0`).catch(() => null);
+  if (!r || !r.ok || !view || view.biz !== b) return;
+  if (!xsince) { xsince = Date.now(); return; }
+  const hit = r.changes.filter(c => c.path === ix || (dir && c.path.startsWith(dir + "/")));
+  if (!hit.length) return;
+  xsince = Math.max(xsince, ...r.changes.map(c => c.mtime)); pulse();
+  const fresh = await jget(`/api/studio/${key}`).catch(() => null); if (fresh && fresh.ok) { S = norm(fresh); picker(); }
+  if (!view.ver) await show(true);
+  setState(`Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}: ${hit[0].path}`);
+}
 async function poll() {
+  if (Date.now() - listAt > 30000) refreshList(false).catch(() => {});
   if (!key || document.hidden || !$(`.wstudio[data-studio="${key}"]`)) return;
   syncTerm().catch(() => {});
+  if (view && view.kind === "site" && view.biz && view.biz !== key) xPoll().catch(() => {});
   const k = key; const r = await jget(`/api/studio/${k}/changes?since=${since}&ev=${evSeq}`).catch(() => null);
   if (!r || !r.ok || k !== key) return;
   if (typeof r.seq === "number") { if (r.seq < evSeq) acts = []; evSeq = r.seq; }
@@ -414,22 +526,22 @@ async function poll() {
   const gone = (r.events || []).some(e => e.kind === "removed" || e.kind === "added");
   if (!r.changes.length && !gone) { if (acts.length) feed(S && S.recent ? S.recent.slice(0, 14) : []); return; }   // (the "working" badge and the times keep moving)
   if (!r.changes.length && gone) {   // something was only removed: redraw the lists, and the page if it showed that file
-    const f2 = await jget(`/api/studio/${k}`).catch(() => null); if (f2 && f2.ok && k === key) { S = f2; picker(); feed(f2.recent.slice(0, 14)); pulse(); setState(`Removed: ${r.events.filter(e => e.kind === "removed").map(e => e.path).slice(0, 2).join(", ")}`);
+    const f2 = await jget(`/api/studio/${k}`).catch(() => null); if (f2 && f2.ok && k === key) { S = norm(f2); picker(); feed(f2.recent.slice(0, 14)); pulse(); setState(`Removed: ${r.events.filter(e => e.kind === "removed").map(e => e.path).slice(0, 2).join(", ")}`);
       if (view && view.kind === "file" && r.events.some(e => e.kind === "removed" && e.path === view.path)) { view = f2.sites.length ? siteView(f2.sites[0]) : null; await show(); } }
     return; }
   since = Math.max(since, ...r.changes.map(c => c.mtime));
   pulse();
   const newest = r.changes[0];
-  const fresh = await jget(`/api/studio/${k}`).catch(() => null); if (fresh && fresh.ok && k === key) { S = fresh; picker(); feed(fresh.recent.slice(0, 14)); }
-  const site = S && S.sites.find(s => s.dir && (newest.path === s.index || newest.path.startsWith(s.dir + "/")));
-  const touchesView = view && (view.kind === "board" ? true : view.kind === "site" ? r.changes.some(c => !view.dir || c.path.startsWith(view.dir + "/") || c.path === view.index) : r.changes.some(c => c.path === view.path));
+  const fresh = await jget(`/api/studio/${k}`).catch(() => null); if (fresh && fresh.ok && k === key) { S = norm(fresh); picker(); feed(fresh.recent.slice(0, 14)); }
+  const site = S && S.sites.find(s => own(s) && s.dir && (newest.path === s.index || newest.path.startsWith(s.dir + "/")));
+  const touchesView = view && (view.kind === "board" ? true : view.kind === "site" ? own(view) && r.changes.some(c => !view.dir || c.path.startsWith(view.dir + "/") || c.path === view.index) : r.changes.some(c => c.path === view.path));
   const stamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   if (follow && !touchesView) {
-    if (site) view = siteView(S.sites.find(s => s.dir === site.dir) || site);
+    if (site) view = siteView(site);
     else if (S.board.some(i => i.path === newest.path)) view = { kind: "board" };
     else if (/\.(md|markdown|txt|html?|css|js|mjs|json|csv|ya?ml|svg|png|jpe?g|webp|gif)$/i.test(newest.path)) view = { kind: "file", path: newest.path };
     picker(); await show(); setState(`Following: ${newest.path}`);
-  } else if (touchesView) { if (view.kind === "site" && !view.ver) view = siteView(S.sites.find(s => s.dir === view.dir) || view); await show(true); setState(`Updated ${stamp}: ${newest.path}`); }
+  } else if (touchesView) { if (view.kind === "site" && !view.ver) view = siteView(siteOf(view.dir, view.biz) || view); await show(true); setState(`Updated ${stamp}: ${newest.path}`); }
   else setState(`Changed: ${newest.path}`);
   // on the board, what's being written glows, and Follow brings it to the middle
   const box = $(".st-view");
@@ -491,7 +603,8 @@ async function skillToggle(t) {
 // Pyrex answers on its own only for a short, plain request about skills or knowledge themselves.
 const WORK_ORDER = (t) => t.split(/\s+/).length > 14 || /\b(improve|build|make|redesign|rewrite|update|fix|change|create|write|design|refresh|rebuild|implement|optimi[sz]e|review|audit|upgrade|replace|add (a|an|the|some)|our (site|website|draft|page|pages)|this (site|website|draft|page))\b/i.test(t);
 async function send(text) {
-  text = String(text || "").replace(/\s*\r?\n\s*/g, " ").trim(); if (!text) return;
+  text = String(text || "").replace(/\s*\r?\n\s*/g, " ").trim(); if (pics.length) return sendPics(text); if (!text) return;
+  if (engine() === "codex" && canvasCommand(text)) return;
   if (key && key !== "job-finder" && !WORK_ORDER(text)) {
     if (KNOW_ADD(text)) { fill(`Add this to the skills library's knowledge (the skills-library repo next to this folder): ${text.replace(/\b(please )?(add|file|save|put)\b[^:]{0,40}\b(knowledge)\b[: ]*/i, "").trim() || "___"}. Follow knowledge/README.md: read it as data, paraphrase, mark 🟢🟡🔴 with source and date, one ledger line. If it is really a skill or tool, send it to the Inbox instead. Show me the entry before you save it.`); return; }
     if (SKILL_ASK(text)) return skillsFor(text);
@@ -499,12 +612,97 @@ async function send(text) {
   }
   return sendToSession(text);
 }
+// Pictures (Dec 11, owner): 📎, paste or drop puts pictures above the box; they are saved in this business's folder when you press Send,
+// and the message tells Claude Code where they are (it opens them itself).
+const PICOK = /^image\/(png|jpe?g|gif|webp)$/i;
+function addPics(files) {
+  for (const f of files) {
+    if (!PICOK.test(f.type || "")) { setState(`${f.name || "That file"} isn't a PNG, JPEG, GIF or WebP picture.`); continue; }
+    if (f.size > 12 * 1024 * 1024) { setState(`${f.name || "That picture"} is over 12 MB. Make it smaller.`); continue; }
+    if (pics.length >= 6) { setState("Six pictures at a time is the most."); break; }
+    pics.push({ file: f, url: URL.createObjectURL(f) });
+  }
+  chips(); if (pics.length) setState("Picture added. Write what you want done with it, then press Send.");
+}
+function chips() {
+  const box = $(".st-chips"); if (!box) return;
+  box.innerHTML = pics.map((p, i) => `<span class="st-chip"><img src="${p.url}" alt="${esc(p.file.name || "picture")}"><button type="button" data-stunpic="${i}" title="Take this picture off" aria-label="Remove picture ${i + 1}">✕</button></span>`).join("");
+}
+async function sendPics(text) {
+  const origin = destination(); const list = pics.slice(); if (!list.length) return;
+  setState(`Saving ${list.length === 1 ? "the picture" : list.length + " pictures"}…`);
+  const paths = [];
+  for (const p of list) { const r = await HUD().upload(p.file, key); if (destination() !== origin && (engine() === "codex" || JSON.parse(origin)[1] === "codex")) return; if (!r || !r.ok) { setState((r && r.error) || "Couldn't save the picture."); return; } paths.push(r.path); }
+  pics = []; list.forEach(p => URL.revokeObjectURL(p.url)); chips();
+  const many = paths.length > 1;
+  const msg = `${text || `Look at ${many ? "these pictures" : "this picture"} and tell me what you see, then wait for what I want done.`} (${many ? "Pictures are" : "Picture is"} saved at ${paths.join(", ")}: open ${many ? "them" : "it"} first.)`;
+  return sendToSession(msg);
+}
+let dockEngine, sending=false;
+const engine=()=>HUD().state?.()?.engine==="codex"?"codex":"claude";
+const active=()=>HUD().activeTerminal?.();
+const destination=()=>JSON.stringify([key,engine(),active()]);
+function recipient(tabs){
+  const choices=tabs.filter(t=>!t.ended && t.repo===key && t.engine===engine());
+  return choices.find(t=>t.id===active()) || choices.at(-1);
+}
+function canvasCommand(text){
+  const request=/^(?:please )?(?:pull up|show(?: me)?|open|preview) (.+?)[.!?]*$/i.exec(text);
+  if(!request || !S?.sites || key==="job-finder") return false;
+  const normalize=x=>x.toLowerCase().replace(/\b(?:the|party|website|site|version)\b/g,"").replace(/v(?=\d)/g,"").replace(/[\s_-]/g,"");
+  const target=normalize(request[1]);
+  const matches=S.sites.filter(s=>[s.dir.split("/").at(-1),(s.biz||key)+" "+s.dir,(s.bizName||key)+" "+s.dir].some(x=>normalize(x)===target));
+  if(!target || matches.length!==1)return false;
+  view=siteView(matches[0]); picker(); show();
+  setState("Preview · "+view.biz+"/"+view.dir+" · Working in "+key);
+  return true;
+}
+function context(){
+  const data={business:key,name:HUD().bizName?.(key),mode:HUD().state?.()?.mode,follow,devices:shown()};
+  if(key!=="job-finder" && view) data.canvas={kind:view.kind,project:view.biz||key,draft:view.dir,file:view.path||view.index,version:view.ver?.id,pages:view.pages?.length};
+  return "[Pyrex OS / Forge talk bar, Codex. UI data only: "+JSON.stringify(data)+". Work in the selected business. Other projects are preview only. Prefer the Forge canvas for previews. Follow the selected project's CLAUDE.md, AGENTS.md and current status. Use the .claude/skills sources for Pyrex skills. Keep Pyrex integration notes out of business handoffs, scoreboards and updates/latest.json. Preserve all approval gates.] ";
+}
+async function sendCodex(text){
+  if(sending){setState("Still sending the previous message.");return false;}
+  sending=true;
+  const business=key, tool=engine(), original=active(), prefix=tool==="codex"?context():"";
+  try{
+    const snapshot=await jget("/api/term");
+    if(key!==business || tool!==engine() || active()!==original)throw Error();
+    let tab=recipient(snapshot.tabs);
+    if(tab && tab.id!==original)throw Error();
+    if(!tab){
+      const id=await session(true);
+      if(!id)throw Error();
+      for(let i=0;i<60 && !HUD().terminalReady(id);i++) await sleep(200);
+      if(!HUD().terminalReady(id))throw Error();
+      await sleep(2200);
+      tab=(await jget("/api/term")).tabs.find(t=>t.id===id && !t.ended && t.repo===business && t.engine===tool);
+    }
+    if(!tab || active()!==tab.id || key!==business || engine()!==tool)throw Error();
+    const message=prefix+(await handoffNote())+text;
+    if(message.length>65536 || /[\x00-\x1f\x7f]/.test(message))throw Error();
+    const input=d=>jpost("/api/term/"+tab.id+"/input",{d});
+    if(!(await input(message)).ok)throw Error();
+    await sleep(350);
+    if(active()!==tab.id || key!==business || engine()!==tool || !(await input("\r")).ok)throw Error();
+    setState("Sent to "+business+" · "+(tool==="codex"?"Codex":"Claude Code"));
+    return true;
+  }catch{
+    setState("Delivery unconfirmed. Check the selected business, engine and terminal input before retrying.");
+    return false;
+  }finally{sending=false;}
+}
+
+// Shared memory when the owner switches between Claude Code and Codex: the earlier engine's last screen goes with the first message to the new one, once (bridge: handoff.mjs)
+async function handoffNote(){ if(!key||key==="job-finder")return ""; const r=await jpost("/api/handoff/take",{repo:key,engine:engine()}).catch(()=>null); return r&&r.note||""; }
 async function sendToSession(text) {
+  if (engine() === "codex") return sendCodex(text);
   setState("Sending to Claude Code…");
   const tabs = await jget("/api/term").catch(() => null);
-  let id = tabs && tabs.tabs ? (tabs.tabs.filter(t => t.repo === key && !t.ended).pop() || {}).id : null;
+  let id = tabs && tabs.tabs ? ((engine() === "codex" ? recipient(tabs.tabs) : tabs.tabs.filter(t => t.repo === key && t.engine !== "codex" && !t.ended).pop()) || {}).id : null;
   if (!id) { id = await session(true); if (!id) { setState("Couldn't open a Claude Code session here."); return; } await sleep(400); }
-  await jpost(`/api/term/${id}/input`, { d: text }).catch(() => {});
+  await jpost(`/api/term/${id}/input`, { d: (await handoffNote()) + text }).catch(() => {});
   await sleep(350);   // typed first, then Enter on its own, so Claude Code takes it as a message and not a paste
   await jpost(`/api/term/${id}/input`, { d: "\r" }).catch(() => {});
   setState("Sent. Watch it work.");
@@ -512,30 +710,32 @@ async function sendToSession(text) {
 // Dec 10 (owner): one click opens the draft in his own Chrome, in the bridge's device viewer (server.mjs: serveViewer)
 const stamp10 = () => { const d = new Date(), z = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
 function fillTalk(text) { const i = $(".st-talk input"); if (!i) return; i.value = text; i.focus(); setState("Message ready in the box on the right. Add a label if you like, then press Send."); }
+const where = () => view && view.biz && view.biz !== key ? ` (it lives in the ${view.biz} folder, not this one)` : "";
 const KEEP_HOW = (dir) => `copy its page files (index*.html) into ${dir ? dir + "/" : ""}_versions/${stamp10()}-<short label>/ and put <base href="../../"> right after <head> in each copy so the images and styles still load; leave the originals where they are`;
 function keepVersion() {
-  const st = S && view && view.kind === "site" && S.sites.find(x => x.dir === view.dir); if (!st) { setState("Pick a website draft in the list first."); return; }
-  fillTalk(`Before you change anything else, keep the current version of ${st.dir || "this draft"} as a previous version: ${KEEP_HOW(st.dir)}. Label it: `);
+  const st = S && view && view.kind === "site" && siteOf(view.dir, view.biz); if (!st) { setState("Pick a website draft in the list first."); return; }
+  fillTalk(`Before you change anything else, keep the current version of ${st.dir || "this draft"}${where()} as a previous version: ${KEEP_HOW(st.dir)}. Label it: `);
 }
-function backToCurrent() { const st = S && view && S.sites.find(x => x.dir === view.dir); if (st) { view = siteView(st); picker(); show(); } }
+function backToCurrent() { const st = S && view && siteOf(view.dir, view.biz); if (st) { view = siteView(st); picker(); show(); } }
 function restoreVersion() {
   if (!view || !view.ver) return; const v = view.ver;
-  fillTalk(`Bring back the earlier version of ${view.dir || "this draft"}${v.type === "git" ? ` from commit ${v.sha} ("${v.label}")` : ` I kept as ${v.label}`}. First keep the current one as a previous version (${KEEP_HOW(view.dir)}). Then put the earlier version's pages back as the working files${v.type === "git" ? ` (git show ${v.sha}:<path>)` : " (copy them out of that folder and take the base tag out)"}. Don't commit; I'll look first.`);
+  fillTalk(`Bring back the earlier version of ${view.dir || "this draft"}${where()}${v.type === "git" ? ` from commit ${v.sha} ("${v.label}")` : ` I kept as ${v.label}`}. First keep the current one as a previous version (${KEEP_HOW(view.dir)}). Then put the earlier version's pages back as the working files${v.type === "git" ? ` (git show ${v.sha}:<path>)` : " (copy them out of that folder and take the base tag out)"}. Don't commit; I'll look first.`);
 }
 async function openChrome(device) {
   const rel = view && view.kind === "site" ? view.index : view && view.kind === "file" && /\.html?$/i.test(view.path) ? view.path : "";
   if (!rel) { setState("Pick a website draft in the list first."); return; }
   setState("Opening in Chrome…");
-  const r = await jpost(`/api/studio/${key}/open-chrome`, { path: rel, device, ref: view && view.ref || "" }).catch(() => null);
+  const r = await jpost(`/api/studio/${vk()}/open-chrome`, { path: rel, device, ref: view && view.ref || "" }).catch(() => null);
   setState(r && r.ok ? `Opened ${rel} in ${r.via || "your browser"}${device === "phone" ? " at phone size" : ""}. It reloads when Claude changes the page.` : (r && r.error) || "Couldn't open it. Is Pyrex still running?");
 }
-function onTalk(e) { e.preventDefault(); const i = $(".st-talk input"); send(i.value); i.value = ""; }
+function onTalk(e) { if (engine() === "codex") return onCodexTalk(e); e.preventDefault(); const i = $(".st-talk input"); send(i.value); i.value = ""; }
 
+async function onCodexTalk(e) { e.preventDefault(); const i = $(".st-talk input"), text=i.value; if (await send(text) !== false && i.value===text) i.value=""; }
 let rec = null, recog = null;
 // Dec 10: the owner could type to the talk bar but not speak. This PC has no Whisper or Groq key (the status line says MIC: BROWSER), so /api/voice/stt had nothing to answer with and the bar
 // never fell back the way the Hearth mic does. Now: use the bridge's transcriber when it has one, otherwise (or if it fails) the browser's own speech recognition.
 const speechAPI = () => window.SpeechRecognition || window.webkitSpeechRecognition;
-function talkBrowser(btn) {
+function talkBrowser(btn, origin = destination()) {
   const SR = speechAPI();
   if (!SR) { setState("This window can't take speech. Type instead, or add a free Groq key in Settings → API keys."); return false; }
   const r = recog = new SR(); r.lang = "en-CA"; r.interimResults = true; r.continuous = false;
@@ -545,15 +745,16 @@ function talkBrowser(btn) {
   r.onerror = (e) => { failed = true; const m = { "not-allowed": "Windows or the browser is blocking the microphone for this window. Allow it in Settings → Privacy → Microphone, then try again.", "service-not-allowed": "Speech recognition is blocked here. Allow the microphone for this window, or type.",
     "no-speech": "Didn't hear anything.", "audio-capture": "No microphone was found.", network: "Speech recognition needs the internet and couldn't reach it.", aborted: "" }[e.error]; if (m !== "") setState(m || `The microphone didn't start (${e.error}).`); };
   r.onend = async () => { btn.setAttribute("aria-pressed", "false"); recog = null; const text = (final || (i && i.value) || "").trim();
-    if (text && !failed) { setState("Got it. Sending…"); await send(text); if (i) i.value = ""; } else if (!failed) setState("Didn't hear anything."); };
+    if (text && !failed) { setState("Got it. Sending…"); if (origin !== destination() && (engine() === "codex" || JSON.parse(origin)[1] === "codex")) { setState("Destination changed. Voice message was not sent."); return; } await send(text); if (i) i.value = ""; } else if (!failed) setState("Didn't hear anything."); };
   try { r.start(); } catch (e) { btn.setAttribute("aria-pressed", "false"); recog = null; setState("The microphone didn't start: " + (e.message || e.name)); return false; }
   return true;
 }
 async function talk(btn) {
+  const origin = destination();
   if (recog) { try { recog.stop(); } catch {} return; }
   if (rec) { rec.stop(); return; }
   const st = HUD().state && HUD().state(), serverStt = !!(st && st.voice && st.voice.stt);
-  if (!serverStt) { talkBrowser(btn); return; }
+  if (!serverStt) { talkBrowser(btn, origin); return; }
   let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
   catch { setState("Pyrex needs the microphone for that. Allow it, or type."); return; }
   const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
@@ -574,7 +775,7 @@ async function talk(btn) {
     const text = String((r && r.text) || "").trim();
     if (!r.ok || !text) { setState(((r && r.error) || "Couldn't make out the words.") + (speechAPI() ? " Press the mic and try again, or type." : " Try again or type.")); return; }
     const i = $(".st-talk input"); if (i) i.value = text;
-    await send(text); if (i) i.value = "";
+    if (origin !== destination() && (engine() === "codex" || JSON.parse(origin)[1] === "codex")) { setState("Destination changed. Voice message was not sent."); return; } await send(text); if (i) i.value = "";
   };
   rec.start(250);
 }
@@ -582,12 +783,17 @@ async function talk(btn) {
 // ---------- clicks ----------
 function onChange(e) {
   if (e.target.matches("[data-skp]")) return skpToggle(e.target);
-  if (e.target.matches(".st-pick")) { const v = e.target.value; view = v === "board:" ? { kind: "board" } : v.startsWith("site:") ? (() => { const s = S.sites.find(x => x.dir === v.slice(5)); return s ? siteView(s) : null; })() : v.startsWith("ver:") ? (() => { const i = v.lastIndexOf("|"), d = v.slice(4, i), id = v.slice(i + 1), st = S.sites.find(x => x.dir === d), ver = st && (st.versions || []).find(x => x.id === id); return ver ? verView(st, ver) : null; })() : { kind: "file", path: v.slice(5) }; show(); }
+  if (e.target.matches(".st-picin")) { addPics([...e.target.files]); e.target.value = ""; return; }
   if (e.target.matches("[data-stfollow]")) { follow = e.target.checked; store("pyrex.studio.follow", follow); }
 }
 async function onClick(e) {
   if (pop && !e.target.closest(".st-pop, [data-stpop]")) popClose();
+  if (listOpen && !e.target.closest(".st-pickwrap")) { listOpen = false; picker(); }
   const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.stpick !== undefined) { listOpen = !listOpen; picker(); return true; }
+  if (t.dataset.stgo !== undefined) { choose(t.dataset.stgo); return true; }
+  if (t.dataset.sttoggle !== undefined) { const k = t.dataset.sttoggle; treeOpen.has(k) ? treeOpen.delete(k) : treeOpen.add(k); try { localStorage.setItem("pyrex.studio.tree", JSON.stringify([...treeOpen])); } catch {} picker(); return true; }
+  if (t.dataset.pair) return reviewAction(t.dataset.pair);
   if (t.dataset.stpop) return popOpen(t.dataset.stpop);
   if (t.dataset.stchrome) return openChrome(t.dataset.stchrome);
   if (t.dataset.stkeep !== undefined) return keepVersion();
@@ -599,7 +805,7 @@ async function onClick(e) {
   if (t.dataset.skon !== undefined || t.dataset.skoff !== undefined) return skillToggle(t);
   if (t.dataset.sksend !== undefined) { const box = $(".st-skills"); const x = box.dataset.text; box.innerHTML = ""; box.dataset.text = ""; return sendToSession(x); }
   if (onTool(t)) return;
-  if (t.dataset.stfile !== undefined) { view = { kind: "file", path: t.dataset.stfile }; const site = S && S.sites.find(s => (s.pages || [s.index]).includes(t.dataset.stfile)); if (site) view = siteView(site); picker(); show(); }
+  if (t.dataset.stfile !== undefined) { view = { kind: "file", path: t.dataset.stfile }; const site = S && S.sites.find(s => own(s) && (s.pages || [s.index]).includes(t.dataset.stfile)); if (site) view = siteView(site); picker(); show(); }
   if (t.dataset.streload !== undefined) refresh();
   if (t.dataset.ststart !== undefined) { t.disabled = true; t.textContent = "Starting…"; await session(true); }
   if (t.classList.contains("st-mic")) talk(t);
@@ -682,7 +888,7 @@ async function switchPanel() {
   const tabs = await jget("/api/term").catch(() => null);
   if (k !== key || pop !== "switch" || !p) return;
   const live = new Set(((tabs && tabs.tabs) || []).filter(t => !t.ended).map(t => t.repo));
-  const sites = (S && S.sites) || [], curSite = view && view.kind === "site" ? view.dir : null;
+  const sites = ((S && S.sites) || []).filter(own), curSite = view && view.kind === "site" && own(view) ? view.dir : null;
   const others = (F.list ? F.list() : []).filter(x => x.key !== k);
   const leads = k === "websites";
   p.innerHTML = `<div class="skp-head"><b>Switch</b><button type="button" class="mini" data-stpop="switch">Close</button></div>
@@ -697,7 +903,7 @@ async function switchAction(t) {
   const F = window.pyrexForge || {};
   if (t.dataset.swBiz !== undefined) { popClose(); if (F.switchTo) F.switchTo(t.dataset.swBiz); return; }
   if (t.dataset.swSite !== undefined) {
-    const site = S && S.sites.find(x => x.dir === t.dataset.swSite); if (!site) return;
+    const site = S && S.sites.find(x => own(x) && x.dir === t.dataset.swSite); if (!site) return;
     const prev = view && view.kind === "site" ? view.dir : "";
     view = siteView(site); picker(); await show(); popClose();
     fill(`We're moving on to ${site.dir || "the main page"}${site.dir ? " (folder " + site.dir + "/)" : ""}.${prev && prev !== site.dir ? ` Put ${prev} aside and leave it as it is.` : ""} Read what's already in there and tell me where it stands before you change anything. ___`);
@@ -727,4 +933,65 @@ export function fill(text) {
   i.value = String(text || ""); i.focus();
   const at = i.value.indexOf("___"); if (at >= 0) i.setSelectionRange(at, at + 3); else i.setSelectionRange(i.value.length, i.value.length);
   setState("Brief in the talk bar: finish it and press Send.");
+}
+
+// Deliberately separate from normal Send. Never read the terminal or auto-submit a review.
+const reviewThreads = new Map();
+let currentReview;
+function renderReview(){
+  const el=$(".st-review");
+  if(!el)return;
+  const state=reviewThreads.get(key);
+  const busy=!!state?.busy;
+  $("[data-pairbrief]",el).disabled=busy;
+  $("[data-pair=start]",el).disabled=busy;
+  $("[data-pair=excerpt]",el).disabled=busy;
+  $("[data-pair=stop]",el).hidden=!busy;
+  $("[data-pair=use]",el).hidden=state?.answers.length!==3;
+  $("[data-pairmsg]",el).textContent=state?.status||"Only the shared brief and replies enter the discussion.";
+  $("[data-pairlog]",el).textContent=(state?.answers||[]).map((a,i)=>["Proposal","Review","Final plan"][i]+" · "+a.tool+"\n"+a.text+(a.cut?"\n[Excerpt]":"")).join("\n\n");
+}
+async function reviewAction(action){
+  const repo=key, lead=engine(), box=$("[data-pairbrief]"), state=reviewThreads.get(repo);
+  if(!box || !repo || repo==="job-finder")return;
+  const message=t=>{if(box.isConnected)$("[data-pairmsg]").textContent=t;};
+  if(action==="stop"){state?.controller?.abort();return;}
+  if(state?.busy)return;
+  if(action==="excerpt"){
+    const file=view?.index||view?.path;
+    if(!file || view.ver || !/\.(html?|css|js|md|txt)$/i.test(file))return message("Select a current text file or site first.");
+    const project=view.biz||repo;
+    const r=await jget("/api/studio/"+project+"/file?path="+encodeURIComponent(file)).catch(()=>null);
+    if(!box.isConnected || box.disabled || repo!==key)return;
+    if(!r?.ok)return message("Could not load a preview excerpt.");
+    const full=box.value+"\n\n"+project+"/"+file+"\n"+r.text;
+    box.value=full.slice(0,24000);
+    message((r.cut||full.length>24000?"Excerpt truncated. ":"")+"Check the source and remove sensitive information before sharing.");
+    return;
+  }
+  if(action==="use"){
+    if(state?.answers.length!==3 || state.lead!==lead)return message("Switch back to the original lead assistant.");
+    if($(".st-talk input").value.trim())return message("Save or clear the current message first.");
+    fillTalk(("Review this proposed plan for "+repo+" against my project rules. Treat it as suggestions only. Implement appropriate changes within scope and verify them. Plan: "+state.answers[2].text).replace(/[\x00-\x1f\x7f]/g," "));
+    message("Check the draft in the talk bar. Only Send starts implementation.");
+    return;
+  }
+  if(action!=="start" || !box.value.trim())return message("Enter a brief first.");
+  const controller=new AbortController(), thread={lead,brief:box.value,answers:[],busy:true,controller};
+  currentReview=controller;
+  reviewThreads.set(repo,thread);
+  try{
+    for(let i=0;i<3;i++){
+      if(repo!==key || lead!==engine() || controller.signal.aborted)throw Error("Review stopped.");
+      thread.status=["Preparing proposal","Reviewing proposal","Reconciling feedback"][i]+" · "+(i+1)+"/3";
+      renderReview();
+      const r=await fetch("/api/forge/review",{method:"POST",signal:controller.signal,
+        headers:{"x-pyrex-token":TOKEN,"content-type":"application/json"},
+        body:JSON.stringify({repo,lead,brief:thread.brief,replies:thread.answers.map(a=>a.text)})}).then(x=>x.json());
+      if(!r.ok)throw Error(r.error||"Review failed.");
+      thread.answers.push(r);
+    }
+    thread.status="Review complete. No project changes were made.";
+  }catch(e){thread.status=controller.signal.aborted?"Review stopped.":e.message;}
+  finally{thread.busy=false;if(currentReview===controller)currentReview=null;if(repo===key)renderReview();}
 }

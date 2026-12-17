@@ -2,7 +2,7 @@
 const NEEDS_RESTART = '<span class="hot">PYREX NEEDS A RESTART TO LOAD ITS UPDATE</span>  ·  double-click <b>Start Pyrex</b> (it replaces the old bridge by itself)';
 // every button that needs Pyrex's state says so plainly when it isn't there, instead of doing nothing
 const needS = (title) => { if (S) return false; modal(title, `<p>${NEEDS_RESTART}</p><p class="dim">The page is newer than the bridge running on this PC, so the bridge can't answer it yet.</p>`); return true; };
-const HUD_BUILD = "2026-12-10.7";   // must match the bridge's BUILD (server.mjs)
+const HUD_BUILD = "2026-12-17.2";   // must match the bridge's BUILD (server.mjs)
 const TOKEN = document.querySelector('meta[name="pyrex-token"]').content;
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -263,6 +263,13 @@ async function say(text, tier, via) {
 function proposeCard(p) {
   const d = addMsg("", "pyrex"); d.classList.add("propose");
   if (/^(profile\.set|project\.add|project\.update|note\.add)$/.test(p.action)) return window.pyrexStarter && window.pyrexStarter.card(d, p);
+  if (p.action === "session.send") {   // continue or direct a business's Claude Code session: only Confirm sends it (the phone and the Forge's message box do the same)
+    d.innerHTML = `<b>Send this to Claude Code?</b><p>Tell ${esc(bizName(p.biz))}'s session: ${esc(p.text)}</p><div><button type="button" class="btn yes" data-pyes>Confirm</button> <button type="button" class="btn" data-pno>Cancel</button></div>`;
+    d.querySelector("[data-pno]").onclick = () => { d.innerHTML = '<span class="dim">Cancelled. Nothing was sent.</span>'; };
+    d.querySelector("[data-pyes]").onclick = async () => { const r = await jpost("/api/forge/send", { repo: p.biz, text: p.text, via: "PC card" }).catch(() => ({ ok: false, error: "Couldn't reach the bridge." }));
+      d.innerHTML = r.ok ? `<span class="ok">${r.started ? "Started a new Claude Code session and sent it." : "Sent to the running session."}</span>` : `<span class="fix">${esc(r.error || "That didn't send.")}</span>`; };
+    return;
+  }
   const name = bizName(p.biz), it = p.item || {};
   const lines = p.action === "order.add" ? [`Work order for ${name}: ${it.text || ""}`]
     : p.action === "crm.move" ? [`${p.name} → ${it.stage} (${name})`]
@@ -645,8 +652,16 @@ document.addEventListener("click", async (e) => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.dataset.pyupdate !== undefined) {
     t.disabled = true; t.textContent = "Updating…";
-    const r = await jpost("/api/pyrex/update").catch(() => ({ ok: false, error: "The bridge didn't answer." }));
-    if (!r.ok) { t.disabled = false; t.textContent = "Update and restart"; addMsg(`Couldn't update Pyrex: ${r.error} Ask Claude Code in the Jarvis folder to sort it out.`, "pyrex"); return; }
+    const keep = t.dataset.keep === "1", r = await jpost("/api/pyrex/update", keep ? { keepEdits: true } : {}).catch(() => ({ ok: false, error: "The bridge didn't answer." }));
+    if (!r.ok) {
+      t.disabled = false; t.textContent = "Update and restart";
+      if (r.code === "dirty" || r.code === "untracked") { t.dataset.keep = "1"; t.textContent = "Update and keep my edits aside"; }   // the files named are copied to os/backups first
+      const text = "Could not update Pyrex. " + (r.error || "Check the Owner folder.");
+      const detail = t.closest("#ownerupdates") && $("#setmsg");
+      if (detail) detail.textContent = text; else addMsg(text, "pyrex");
+      return;
+    }
+    if (r.keptAside) addMsg(`Your ${r.keptAside.files.length} edited file(s) are kept in ${r.keptAside.dir}.`, "pyrex");
     UPD = null; t.textContent = "Restarting…"; const rr = await jpost("/api/restart").catch(() => ({}));
     if (rr && rr.ok === false) addMsg("Updated. " + (rr.error || "Restart Pyrex to load it."), "pyrex"); return;
   }
@@ -748,6 +763,16 @@ async function addTab(t, restore) {
   $("#termtabs").append(btn);
   const u = { id: t.id, term, fit, pane, btn, ended: !!t.ended, size: "", q: "", timer: 0 };
   tabsUI.set(t.id, u);
+  // a picture pasted or dropped on the terminal is saved in the business's folder and its path typed in (Claude Code opens pictures by path)
+  const addPics = async (files) => {
+    if (u.ended || !files.length) return; const repo = t.repo || "pyrex", paths = [];
+    for (const f of files.slice(0, 6)) { const r = await uploadPicture(f, repo); if (r.ok) paths.push(r.path); else { term.write(`\r\n\x1b[33m[${esc(r.error || "Couldn't save the picture")}]\x1b[0m\r\n`); } }
+    if (paths.length) jpost(`/api/term/${u.id}/input`, { d: paths.join(" ") + " " }).catch(() => {});
+  };
+  pane.addEventListener("paste", (e) => { const f = picturesOf(e.clipboardData); if (!f.length) return; e.preventDefault(); e.stopPropagation(); addPics(f); }, true);
+  pane.addEventListener("dragover", (e) => { if ([...((e.dataTransfer || {}).types || [])].includes("Files")) { e.preventDefault(); pane.classList.add("dropping"); } });
+  pane.addEventListener("dragleave", () => pane.classList.remove("dropping"));
+  pane.addEventListener("drop", (e) => { pane.classList.remove("dropping"); const f = picturesOf(e.dataTransfer); if (!f.length) return; e.preventDefault(); addPics(f); });
   // keystrokes go out in small batches (a paste arrives as one message)
   term.onData((d) => { if (u.ended) return; u.q += d; clearTimeout(u.timer); u.timer = setTimeout(() => { const q = u.q; u.q = ""; jpost(`/api/term/${u.id}/input`, { d: q }).catch(() => {}); }, 8); });
   if (restore) { const r = await jget(`/api/term/${t.id}/buffer`).catch(() => null); if (r && r.d) term.write(r.d); }
@@ -861,7 +886,8 @@ async function openSettings(tab = "pyrex") {
     models: ["Models", () =>
       row("Quick answers", sel("quickModel", models, st.quickModel), "Tier 2: short answers and routing.") +
       row("Claude tab", sel("chatModel", models, st.chatModel), "The plain Claude conversation.") +
-      row("Skill runs", sel("workModel", models, st.workModel), "Tier 3: morning page, briefs, research.")],
+      row("Skill runs", sel("workModel", models, st.workModel), "Tier 3: morning page, briefs, research.") +
+      row("Codex", sel("codexModel", [["", "Codex's own default"], ["gpt-6.2-sol", "gpt-6.2-sol"]], st.codexModel || ""), "Used when the engine switch is on Codex, and for the Forge peer review. The same kind of setting as the Claude models above.")],
     runs: ["Runs and vault", () =>
       row("Stop a run after", sel("jobTimeoutMin", [[10, "10 minutes"], [25, "25 minutes"], [45, "45 minutes"], [90, "90 minutes"]], st.jobTimeoutMin), "A skill run that goes longer is stopped.") +
       row("Push the vault after each run", tog("autoSyncVault", st.autoSyncVault), "Commits and pushes vault outputs to GitHub. Off: use Sync vault yourself.") +
@@ -900,7 +926,9 @@ async function openSettings(tab = "pyrex") {
     share: ["Share Pyrex", () => `<p>Your Pyrex stays yours. This builds the <b>starter edition</b>: the same Pyrex with none of your businesses, numbers, notes or keys, that adapts to whoever installs it. Publish once to an update repo and every copy (your brother's too) offers the update with one button; their profile, boards, money and notes are never touched.</p>
       <div id="sharebox" class="dim">Loading…</div>`],
   };
-  if (st.edition === "starter") delete TABS.share; else delete TABS.updates;
+  if (st.edition === "starter") delete TABS.share;
+  else TABS.updates = ["Updates", () => row("Edition", "Pyrex Owner", "Updates come from the private Pyrex main branch.") +
+    row("Running build", esc(S.build || HUD_BUILD)) + '<div id="ownerupdates" aria-live="polite"></div>'];
   const render = (t) => {
     $("#mbody").innerHTML = `<div class="settings"><nav>${Object.entries(TABS).map(([k, [n]]) => `<button type="button" data-settab="${k}" aria-current="${k === t}">${esc(n)}</button>`).join("")}</nav>
       <section>${TABS[t][1]()}<p class="dim" id="setmsg"></p></section></div>`;
@@ -929,12 +957,13 @@ async function openSettings(tab = "pyrex") {
     if (bad) { if (nb) nb.disabled = false; fieldState(now, "Not saved: " + $("#setmsg").textContent, "fix"); }
     else { now.dataset.saved = now.value = val; if (nb) nb.disabled = true; fieldState(now, val.trim() ? "✓ Saved" : "✓ Saved (cleared)", "ok"); }
   }
-  if (!TABS[tab]) tab = "pyrex";   // a tab this edition doesn't have (e.g. Updates in the owner's Pyrex) opens the first one
+  if (!TABS[tab]) tab = "pyrex";   // a tab this edition doesn't have (e.g. Share in Starter) opens the first one
   window.pyrexSettingsTabs = Object.fromEntries(Object.entries(TABS).map(([k, [n]]) => [k, n]));
   modal("Settings", ""); render(tab); setTimeout(() => after(tab), 0);
   const msg = (t, bad) => { const m = $("#setmsg"); if (m) { m.textContent = t; m.className = bad ? "fix" : "dim"; } };
   $("#mbody").onclick = async (e) => {
     const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.ownercheck !== undefined) return ownerUpdates(true);
     if (b.dataset.settab) { render(b.dataset.settab); return after(b.dataset.settab); }
     if (b.dataset.vopen) { $("#modal").close(); if (window.pyrexWS) window.pyrexWS.open(b.dataset.vopen); return; }
     if (b.dataset.engine2) { const r = await jpost("/api/engine", { engine: b.dataset.engine2 }); if (r.error) return msg(r.error, true); st.engine = b.dataset.engine2; await load(); return render("pyrex"); }
@@ -1011,6 +1040,26 @@ async function openSettings(tab = "pyrex") {
       ${row("What the phone may do", `<label class="tog"><input type="checkbox" data-phfull ${s.full ? "checked" : ""}><i></i></label> <span class="dim">${s.full ? "Everything, like the PC" : "Read, talk, and confirm cards (recommended)"}</span>`, "Off: the phone can't open terminals, change settings or keys, install updates or skills, or restart Pyrex. Those stay at the PC, so a lost phone can't take over this computer.")}
       <p><button type="button" class="btn" data-phcheck>Check again</button> ${s.serving || s.accepted ? `<button type="button" class="btn" data-phstop>Turn phone access off</button>` : ""}</p>
       <p class="dim">Needs this PC on and awake. Your phone and someone else's Pyrex never connect: each Pyrex only answers devices on its own person's Tailscale.</p>`; };
+  // Both Owner entry points use the same behind check and data-pyupdate handler.
+  async function ownerUpdates(fresh) {
+    const box = $("#ownerupdates");
+    if (!box || st.edition !== "owner") return;
+    box.textContent = "Checking the Owner checkout...";
+    await checkUpd(fresh);
+    if (!box.isConnected) return;
+    const u = UPD;
+    const check = '<button type="button" class="btn" data-ownercheck>Check now</button>';
+    if (!u?.ok || u.skipped || !Number.isInteger(u.behind)) {
+      box.innerHTML = row("Status", check, "Could not verify the Owner checkout. Check GitHub access and the project folder.");
+      return;
+    }
+    const summary = u.behind ? u.behind + " incoming changes" : "No incoming changes";
+    const info = summary + (u.ahead ? " | " + u.ahead + " local commits" : "");
+    const action = u.behind && !u.dirty ? ' <button type="button" class="btn yes" data-pyupdate>Update and restart</button>' : "";
+    box.innerHTML = row("Status", esc(info)) + row("Updates", check + action,
+      u.dirty ? "Local edits need review before updating. Your files have been left in place." :
+      "Save drafts and finish active jobs before restarting.");
+  }
   const drawUpdates = (u) => { const box = $("#updbox"); if (!box) return; if (!u) { box.textContent = "The bridge didn't answer."; return; }
     if (!u.source) { box.innerHTML = '<p>This copy of Pyrex wasn\'t set up for updates. Ask whoever shared it for the newest version.</p>'; return; }
     box.className = ""; box.innerHTML = row("This version", `${esc(u.current.version || "first install")}${u.current.published ? ` <span class="dim">· ${esc(fmtDate(u.current.published))}</span>` : ""}`, "") +
@@ -1036,7 +1085,10 @@ async function openSettings(tab = "pyrex") {
     }
     if (t === "keys") { const k = $("#knew"); if (k) k.onchange = () => { $("#kname").hidden = k.value !== "custom"; }; }
     if (t === "phone") drawPhone(await jget("/api/phone").catch(() => null));
-    if (t === "updates") drawUpdates(await jget("/api/update").catch(() => null));
+    if (t === "updates") {
+      if (st.edition === "owner") await ownerUpdates(false);
+      else drawUpdates(await jget("/api/update").catch(() => null));
+    }
     if (t === "share") drawShare(await jget("/api/starter").catch(() => null));
   };
   const changeHandler = async (e) => {
@@ -1139,8 +1191,17 @@ $("#mode").addEventListener("click", async () => {
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 $("#voicehint").textContent = "Ctrl+Alt+J (anywhere) or Ctrl+Space to talk · pause to send · Esc cancels";
 // for the Watchfire (ws.js)
-window.pyrexHUD = { jobs: () => [...jobs.values()], startSession, drawer: (v) => drawer(v), fit: () => { const u = tabsUI.get(activeTab); if (u) fitTab(u); }, focusOf: () => focus, bizName: (k) => bizName(k), state: () => S, setFocus: (k) => setFocus(k, true), focus: () => focus,
+// Pictures for a Claude Code session (Dec 11): saved in that business's folder by the bridge (uploads.mjs); resolves { ok, path } or { ok:false, error }
+async function uploadPicture(file, repo) {
+  if (!file || !/^image\/(png|jpe?g|gif|webp)$/i.test(file.type || "")) return { ok: false, error: "Only PNG, JPEG, GIF or WebP pictures work here." };
+  if (file.size > 12 * 1024 * 1024) return { ok: false, error: "That picture is over 12 MB. Make it smaller and try again." };
+  try { const r = await fetch(`/api/upload?repo=${encodeURIComponent(repo)}`, { method: "POST", headers: { "x-pyrex-token": TOKEN, "x-file-name": encodeURIComponent(file.name || "picture.png"), "content-type": "application/octet-stream" }, body: file });
+    return await r.json(); } catch { return { ok: false, error: "Couldn't save the picture. Is Pyrex running?" }; }
+}
+const picturesOf = (dt) => [...((dt && dt.files) || [])].filter(f => /^image\//i.test(f.type || ""));
+window.pyrexHUD = { upload: uploadPicture, pictures: picturesOf, jobs: () => [...jobs.values()], startSession, drawer: (v) => drawer(v), fit: () => { const u = tabsUI.get(activeTab); if (u) fitTab(u); }, focusOf: () => focus, bizName: (k) => bizName(k), state: () => S, setFocus: (k) => setFocus(k, true), focus: () => focus,
   newTerminal: (repo) => { setFocus(repo, true); newTerminal(); },
+  activeTerminal: () => activeTab, terminalReady: id => !!tabsUI.get(id)?.got,
   selectTab: (id) => { if (tabsUI.has(id)) selectTab(id); }, tabs: () => [...tabsUI.values()].map(u => ({ id: u.id, ended: u.ended })),
   note: (text) => addMsg(text, "pyrex"),
   ask: (text, via) => ask(text, via), listen: () => startListening(),

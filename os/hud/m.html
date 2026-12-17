@@ -43,11 +43,34 @@
     <section class="mblock"><h3>Lately</h3><ul id="mlog" class="mlist log"></ul></section>
     <p class="mfoot" id="mfoot"></p>
   </section>
+
+  <section class="page p3" aria-label="Forge">
+    <h2 class="ptitle">The Forge</h2>
+    <label class="fsel"><span>Work on</span><select id="fbiz" aria-label="Business"></select></label>
+    <div class="fseg" id="feng" role="group" aria-label="Which AI works here"><button type="button" data-eng="claude">Claude Code</button><button type="button" data-eng="codex">Codex</button></div>
+    <p class="fhand" id="fhand" hidden></p>
+    <p class="fstate" id="fstate" aria-live="polite">Looking for the session…</p>
+    <section class="mblock"><h3 id="fsesst">From Claude Code</h3><pre id="fsess" class="fsess" tabindex="0">Nothing yet.</pre></section>
+    <section class="mblock fsend">
+      <h3>Tell it what to do</h3>
+      <div class="fchips" id="fchips"></div>
+      <textarea id="fmsg" rows="3" placeholder="Continue the Cozy 3.5 website…" aria-label="Message to the Claude Code session"></textarea>
+      <div class="frow"><button type="button" id="fpic" aria-label="Add a picture">📎 Picture</button><input type="file" id="ffile" accept="image/*" multiple hidden><button type="button" id="fgo" class="yes">Send to Claude Code</button></div>
+      <small class="fnote" id="fnote">Sends it to that business's Claude Code session on your PC, as if you typed it there. If none is running, a new one starts and is told to read STATUS.md first. Switching between Claude Code and Codex keeps the work: the earlier session's last screen goes along once with your next message.</small>
+    </section>
+    <section class="mblock"><h3>The site</h3>
+      <select id="fsite" aria-label="Which site"></select>
+      <div class="fframe"><iframe id="fpreview" title="Site preview" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe></div>
+      <p class="frow2"><a id="fopen" href="#" target="_blank" rel="noopener">Open it full screen</a><button type="button" id="freload" class="mini">↻ Reload</button></p>
+    </section>
+  </section>
 </div>
 
-<nav class="dots" aria-label="Pages"><button type="button" data-page="0" aria-label="Pyrex" aria-current="true"></button><button type="button" data-page="1" aria-label="Details"></button><span class="swipehint" id="swipehint">Swipe for details ›</span></nav>
+<nav class="dots" aria-label="Pages"><button type="button" data-page="0" aria-label="Pyrex" aria-current="true"></button><button type="button" data-page="1" aria-label="Details"></button><button type="button" data-page="2" aria-label="Forge"></button><span class="swipehint" id="swipehint">Swipe for details ›</span></nav>
 
 <form class="mask" id="mask" autocomplete="off">
+  <div class="mchip" id="mchip" hidden><img id="mchipimg" alt="picture to send"><button type="button" id="mchipx" aria-label="Take the picture off">✕</button></div>
+  <button type="button" id="mpic" class="mpic" aria-label="Add a picture" title="Add a picture"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 12.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8"/></svg></button><input type="file" id="mfile" accept="image/*" hidden>
   <input id="mq" type="text" placeholder="Type to Pyrex…" enterkeyhint="send" aria-label="Type to Pyrex">
   <button type="button" id="mmic" aria-label="Talk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
 </form>

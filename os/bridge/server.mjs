@@ -1,5 +1,5 @@
 // Bumped whenever the HUD and the bridge change together; the HUD compares it with its own and offers a restart.
-export const BUILD = "2026-12-10.7";
+export const BUILD = "2026-12-17.2";
 // THE BRIDGE: one brain for every front door. The HUD (browser app) and the pyrex CLI both talk
 // to it; it routes each request (router.mjs), runs skills (jobs.mjs), opens terminals, speaks and
 // listens (voice.mjs), and writes a receipt of every request into the vault.
@@ -15,7 +15,7 @@ import * as prof from "./profile.mjs";
 import { TEMPLATES, TEMPLATE_RULES } from "./templates.mjs";
 import { BLUEPRINTS, BLUEPRINT_RULES, pickBlueprint, blueprintMap } from "./blueprints.mjs";
 import { whyText } from "./selfupdate.mjs";
-import { detect, openTerminal, gitRun, today, chat, quick, claudeHealth, isClaudeTrouble } from "./engine.mjs";
+import { reviewTurn, detect, openTerminal, gitRun, today, chat, quick, look, claudeHealth, isClaudeTrouble } from "./engine.mjs";
 import { snapshot, invalidate, latestOutput, jobHistory, listSkills, directivesFile } from "./state.mjs";
 import { route } from "./router.mjs";
 import { doctor } from "./doctor.mjs";
@@ -34,6 +34,9 @@ import { shelf, setOn, addFromLink, confirmAdd, removeAdded, applyProfile } from
 import { pick as skillPick } from "./skillpick.mjs";
 import { searchKnowledge } from "./knowledge.mjs";
 import { moveSkill } from "./skillcat.mjs";
+import * as uploads from "./uploads.mjs";
+import * as session from "./session.mjs";
+import * as handoff from "./handoff.mjs";
 import * as studio from "./studio.mjs";
 import { capture, browserPath, pointAt } from "./shot.mjs";
 import { keysStatus, setKey } from "./keys.mjs";
@@ -67,7 +70,7 @@ function forgetRemote() { for (const h of [...HOSTS]) if (/\.ts\.net(:443)?$/.te
 // name) may read, talk to Pyrex, and confirm the cards Pyrex shows. It may not open terminals, change settings or
 // keys, install updates or skills, restart or stop Pyrex, or publish: those stay at the PC unless the owner turns
 // on "Let my phone do everything" in Settings → Phone. So a lost, unlocked phone can't take over the PC.
-const PHONE_POST = /^\/api\/(ask|chat|voice\/(stt|tts)|books\/[a-z0-9-]+|forge\/orders|build|build\/apply|agents\/blueprint|directives\/toggle|skills\/run|jobs\/[a-z0-9-]+\/(approve|decline|cancel|fix)|learn\/(draft|dismiss)|profile|profile\/suggest|update\/check|refresh)$/;
+const PHONE_POST = /^\/api\/(ask|chat|engine|voice\/(stt|tts)|books\/[a-z0-9-]+|forge\/orders|forge\/send|look|upload|build|build\/apply|agents\/blueprint|directives\/toggle|skills\/run|jobs\/[a-z0-9-]+\/(approve|decline|cancel|fix)|learn\/(draft|dismiss)|profile|profile\/suggest|update\/check|refresh)$/;
 const isRemote = (req) => !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(String(req.headers.host || "").toLowerCase());
 // Who is on the phone (Dec 7, second pass). Tailscale Serve tells the bridge which Tailscale account sent each request
 // (Tailscale-User-Login; Serve strips a forged one). Funnel, Tailscale's public-internet mode, never sends it, so a
@@ -92,7 +95,7 @@ const gitAsync = (dir, args, ms = 25000) => new Promise((res) => execFile("git",
 const pullWhy = whyText;
 // Bring Pyrex's own folder up to GitHub: selfupdate.mjs (vault committed first, other edits named, a clash undone; nothing discarded).
 // It runs in its own process (the same `pyrex update-self` Start Pyrex uses), so a slow GitHub can't freeze the bridge.
-export const syncPyrex = () => new Promise((resolve) => execFile(process.execPath, [path.join(OS_DIR, "cli", "pyrex.mjs"), "update-self"], { timeout: 180000, windowsHide: true, cwd: ROOT, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }, (e, so) => {
+export const syncPyrex = (keepEdits = false) => new Promise((resolve) => execFile(process.execPath, [path.join(OS_DIR, "cli", "pyrex.mjs"), "update-self", ...(keepEdits ? ["--keep-edits"] : [])], { timeout: 180000, windowsHide: true, cwd: ROOT, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }, (e, so) => {
   let r = null; try { r = JSON.parse(String(so).trim().split(/\r?\n/).pop()); } catch {}
   resolve(r || { ok: false, code: "git", why: e && e.killed ? "The update took too long and was stopped; nothing was changed." : "The update didn't answer." });
 }));
@@ -104,6 +107,8 @@ async function pyrexBehind(fresh) {
   const c = await gitAsync(ROOT, ["rev-list", "--left-right", "--count", "HEAD...origin/main"]);
   const [ahead, behind] = c.ok ? c.out.trim().split(/\s+/).map(Number) : [0, 0];
   const d = await gitAsync(ROOT, ["status", "--porcelain", "--untracked-files=no", "--", ".", ":(exclude)vault"]);   // vault files are committed by the update itself
+  if (!c.ok || !d.ok || !Number.isInteger(ahead) || !Number.isInteger(behind))
+    return { ok: false, error: "Could not verify local changes and Git history." };
   pyBehind.val = { ok: true, behind: behind || 0, ahead: ahead || 0, dirty: d.ok && d.out.trim().length > 0, checkedAt: Date.now() }; pyBehind.at = Date.now();
   return pyBehind.val;
 }
@@ -160,7 +165,7 @@ function serveStatic(res, pathname) {
 // files is served. <pk> comes from the token, so other sites can't even guess the address.
 const SHOT_DEVICES = { desktop: { width: 1440, height: 900 }, laptop: { width: 1280, height: 800 }, tablet: { width: 834, height: 1112, mobile: true }, phone: { width: 390, height: 844, mobile: true } };
 const shotCache = new Map();
-const studioKey = (k) => knownRepo(k) && k !== "job-finder";
+const studioKey = (k, cfg) => (knownRepo(k) && k !== "job-finder") || (!!cfg && /^[a-z0-9-]{1,40}$/.test(String(k)) && studio.extraKeys(cfg).includes(k));   // plus workspace folders Pyrex doesn't list as businesses (read-only sites)
 const PREVIEW_CSP = "sandbox allow-scripts allow-forms allow-popups; default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; font-src 'self' https: data:; media-src 'self' https: data: blob:; connect-src 'none'; frame-ancestors 'self'; form-action 'none'; base-uri 'self'";
 const STORAGE_SHIM = `<script>try{localStorage.length}catch(e){(function(){function S(){var m=new Map();return{getItem:function(k){return m.has(String(k))?m.get(String(k)):null},setItem:function(k,v){m.set(String(k),String(v))},removeItem:function(k){m.delete(String(k))},clear:function(){m.clear()},key:function(i){return Array.from(m.keys())[i]||null},get length(){return m.size}}}try{Object.defineProperty(window,"localStorage",{value:S(),configurable:true});Object.defineProperty(window,"sessionStorage",{value:S(),configurable:true})}catch(_){}})()}</script>`;
 // The viewer (owner, Dec 10: "one click opens the website in my Chrome so I can go through it and see how it feels on a phone"): a small page, opened in a real browser,
@@ -219,7 +224,7 @@ function openInChrome(url) {
 
 function servePreview(res, pathname) {
   const m = /^\/preview\/([a-f0-9]{24})\/([a-z0-9-]{1,40})\/(.*)$/.exec(pathname);
-  if (!m || m[1] !== studio.previewKey(cfg) || !studioKey(m[2])) return send(res, 404, { error: "not found" });
+  if (!m || m[1] !== studio.previewKey(cfg) || !studioKey(m[2], cfg)) return send(res, 404, { error: "not found" });
   let rel; try { rel = decodeURIComponent(m[3]); } catch { return send(res, 400, { error: "bad path" }); }
   { const vw = /^__viewer\/(desktop|laptop|tablet|phone)\/(?:@([0-9a-f]{7,40})\/)?(.+)$/.exec(rel); if (vw) return serveViewer(res, m[2], vw[1], vw[3], vw[2]); }
   { const old = /^@([0-9a-f]{7,40})\/(.+)$/.exec(rel);   // a page as it was in an earlier commit (the Forge's version list); read straight from git
@@ -315,6 +320,17 @@ const server = http.createServer(async (req, res) => {
       receipt({ kind: "answer", tier: out.tier, text: String(out.text || "").slice(0, 2000), job: out.job && out.job.id });
       return send(res, 200, out);
     }
+    if (p === "/api/look" && req.method === "POST") {   // the phone page: a picture and a question for Claude, no tools (engine.mjs: look)
+      let b; try { b = JSON.parse((await body(req, 16e6)).toString("utf8") || "{}"); } catch { return send(res, 400, { ok: false, text: "That picture didn't arrive whole. Try again." }); }
+      const data = String(b.data || "").replace(/\s+/g, ""), raw = /^[A-Za-z0-9+/=]+$/.test(data) ? Buffer.from(data, "base64") : null;
+      const ext = raw && uploads.kind(raw), type = { png: "image/png", jpg: "image/jpeg", gif: "image/gif", webp: "image/webp" }[ext];
+      if (!type || raw.length > 12 * 1024 * 1024) return send(res, 400, { ok: false, text: "Only PNG, JPEG, GIF or WebP pictures under 12 MB work." });
+      if (!engines.claude) return send(res, 200, { ok: false, text: "Looking at pictures needs Claude Code on this PC." });
+      receipt({ kind: "picture-question", via: "phone", bytes: raw.length, text: String(b.text || "").slice(0, 600) });
+      const out = await look(cfg, String(b.text || "").slice(0, 2000), { type, data });
+      receipt({ kind: "answer", tier: "look", text: String(out.text || "").slice(0, 2000) });
+      return send(res, 200, out);
+    }
     if (p === "/api/chat" && req.method === "POST") {
       const b = await json(req);
       if (b.reset) { chatSession = null; receipt({ kind: "chat-new", via: "hud button" }); return send(res, 200, { ok: true }); }
@@ -329,6 +345,18 @@ const server = http.createServer(async (req, res) => {
         if (!out.ok && backupsReady(cfg).length) {   // Claude couldn't be reached: the backup answers (text only, no web, no memory of the Claude session)
           const b = await backupAnswer(cfg, text, "You are standing in for Claude in the owner's Claude tab because Claude can't be reached. Answer as a helpful assistant would. You have no web access and no files.");
           if (b.ok) out = { ok: true, text: b.text, backup: b.via, session: chatSession };
+          else {
+            // Provider errors may contain credentials. Only display fixed categories.
+            const issues = new Set();
+            for (const error of String(b.error || "").split("; ")) {
+              const code = /\banswered (\d{3})\b/.exec(error)?.[1];
+              issues.add(code === "429" ? "usage or rate limit" : ["401", "403"].includes(code) ? "access denied" :
+                code === "404" ? "model or endpoint unavailable" : code?.startsWith("5") ? "service unavailable" :
+                /timeout|timed out|aborted/i.test(error) ? "timeout" : /network|fetch failed|ENOTFOUND/i.test(error) ? "connection failure" : "no usable response");
+            }
+            out.text = (out.text || "Claude did not answer.") + "\n\nBackup chat also failed (" + [...issues].join(", ") +
+              "). Check backup providers in Settings.";
+          }
         }
         if (out.ok && out.session) chatSession = out.session;
         receipt({ kind: "chat-answer", ok: out.ok, text: String(out.text || "").slice(0, 2000), cost: out.cost });
@@ -414,7 +442,7 @@ const server = http.createServer(async (req, res) => {
     { const oc = /^\/api\/studio\/([a-z0-9-]{1,40})\/open-chrome$/.exec(p);   // the Forge's "Open in Chrome": the draft in a real browser, in the device viewer
       if (oc && req.method === "POST") {
         const b = await json(req), key = oc[1], rel = String(b.path || ""), dev = ["desktop", "laptop", "tablet", "phone"].includes(b.device) ? b.device : "desktop", ref = studio.shaOk(b.ref) ? String(b.ref) : "";
-        if (!studioKey(key) || !/\.html?$/i.test(rel) || !(ref ? studio.gitFile(cfg, key, ref, rel) : studio.inside(cfg, key, rel))) return send(res, 404, { ok: false, error: "There's no page to open yet. Ask Claude to build one first." });
+        if (!studioKey(key, cfg) || !/\.html?$/i.test(rel) || !(ref ? studio.gitFile(cfg, key, ref, rel) : studio.inside(cfg, key, rel))) return send(res, 404, { ok: false, error: "There's no page to open yet. Ask Claude to build one first." });
         const u = `http://127.0.0.1:${cfg.port}/preview/${studio.previewKey(cfg)}/${key}/__viewer/${dev}/${ref ? "@" + ref + "/" : ""}${rel.split("/").map(encodeURIComponent).join("/")}`;
         const r = openInChrome(u); receipt({ kind: "open-preview", key, path: rel, via: "forge button" });
         return send(res, r.ok ? 200 : 500, { ...r, url: u });
@@ -423,7 +451,7 @@ const server = http.createServer(async (req, res) => {
     { const sh = /^\/api\/studio\/([a-z0-9-]{1,40})\/shot$/.exec(p);   // a full-page picture of a draft, at a device width (shot.mjs)
       if (sh && req.method === "GET") {
         const key = sh[1], index = String(url.searchParams.get("path") || ""), dev = SHOT_DEVICES[url.searchParams.get("dev")] || SHOT_DEVICES.desktop;
-        if (!studioKey(key) || !/\.html?$/i.test(index) || !studio.inside(cfg, key, index)) return send(res, 404, { ok: false, error: "Nothing to picture there." });
+        if (!studioKey(key, cfg) || !/\.html?$/i.test(index) || !studio.inside(cfg, key, index)) return send(res, 404, { ok: false, error: "Nothing to picture there." });
         if (!browserPath()) return send(res, 501, { ok: false, error: "No Edge or Chrome on this PC for whole-page pictures." });
         const st = studio.stamp(cfg, key, index), ck = `${key}|${index}|${url.searchParams.get("dev")}`;
         let c = shotCache.get(ck);
@@ -440,7 +468,7 @@ const server = http.createServer(async (req, res) => {
     { const pm = /^\/api\/studio\/([a-z0-9-]{1,40})\/point$/.exec(p);   // point and tell: what's at this spot on the page?
       if (pm && req.method === "GET") {
         const key = pm[1], index = String(url.searchParams.get("path") || ""), dev = SHOT_DEVICES[url.searchParams.get("dev")] || SHOT_DEVICES.desktop;
-        if (!studioKey(key) || !/\.html?$/i.test(index) || !studio.inside(cfg, key, index)) return send(res, 404, { ok: false, error: "Nothing to point at there." });
+        if (!studioKey(key, cfg) || !/\.html?$/i.test(index) || !studio.inside(cfg, key, index)) return send(res, 404, { ok: false, error: "Nothing to point at there." });
         if (!browserPath()) return send(res, 501, { ok: false, error: "No Edge or Chrome on this PC." });
         try { const r = await pointAt(`http://127.0.0.1:${cfg.port}/preview/${studio.previewKey(cfg)}/${key}/${index.split("/").map(encodeURIComponent).join("/")}`, dev, Number(url.searchParams.get("x")), Number(url.searchParams.get("y")));
           return send(res, 200, { ok: !!r, ...(r || { error: "Nothing there." }) }); }
@@ -448,8 +476,8 @@ const server = http.createServer(async (req, res) => {
       } }
     { const sm = /^\/api\/studio\/([a-z0-9-]{1,40})(?:\/(changes|file))?$/.exec(p);   // the Studio: what can be watched, what changed, a file to show
       if (sm && req.method === "GET") {
-        if (!studioKey(sm[1])) return send(res, 404, { ok: false, error: "No studio for that." });
-        if (!sm[2]) return send(res, 200, studio.studio(cfg, sm[1]));
+        if (!studioKey(sm[1], cfg)) return send(res, 404, { ok: false, error: "No studio for that." });
+        if (!sm[2]) { if (/[?&]fresh=1\b/.test(req.url || "")) studio.bust(); return send(res, 200, studio.studio(cfg, sm[1])); }
         if (sm[2] === "changes") return send(res, 200, studio.changes(cfg, sm[1], url.searchParams.get("since"), url.searchParams.get("ev")));
         return send(res, 200, studio.file(cfg, sm[1], url.searchParams.get("path")));
       } }
@@ -497,7 +525,47 @@ const server = http.createServer(async (req, res) => {
       const r = saveVoice(name, buf); if (r.ok) receipt({ kind: "voice-file", name: r.name, via: "hud settings" }); return send(res, r.ok ? 200 : 400, r);
     }
     if (p === "/api/voice/files/delete" && req.method === "POST") { const b = await json(req); return send(res, 200, deleteVoice(b.name)); }
+    if (p === "/api/forge/review" && req.method === "POST") {
+      const b = await json(req);
+      if (!b || typeof b.repo !== "string" || !knownRepo(b.repo) || b.repo === "job-finder" || b.lead !== cfg.engine)
+        return send(res,400,{ok:false,error:"Select the original business and engine to review."});
+      if (!engines.claude || !engines.codex) return send(res,409,{ok:false,error:"Both Claude Code and Codex must be installed."});
+      const controller = new AbortController();
+      res.once("close",()=>controller.abort());
+      const result = await reviewTurn(b,controller.signal);
+      if (!res.destroyed) return send(res,result.ok?200:400,result);
+      return;
+    }
     // terminals inside the window (terms.mjs)
+    if (p === "/api/forge/send" && req.method === "POST") {   // the owner pressed Send or Confirm on the phone: the same as the Forge message box (session.mjs)
+      const b = await json(req), repo = String(b.repo || "");
+      if (!knownRepo(repo) || repo === "job-finder") return send(res, 400, { ok: false, error: "That folder has no Claude Code session here." });
+      const text = String(b.text || "").trim(); if (!text) return send(res, 400, { ok: false, error: "There's nothing to send." });
+      receipt({ kind: "forge-send", repo, via: String(b.via || "phone").slice(0, 30), text: text.slice(0, 600) });
+      const r = await session.sendTo(cfg, repo, text, (e) => broadcast("term", e));
+      return send(res, r.ok ? 200 : 400, r);
+    }
+    if (p === "/api/forge/live" && req.method === "GET") {   // what that session shows right now, as plain text
+      const repo = String(url.searchParams.get("repo") || "");
+      if (!knownRepo(repo) || repo === "job-finder") return send(res, 400, { ok: false, error: "That folder has no Claude Code session here." });
+      return send(res, 200, session.live(repo, cfg));
+    }
+    if (p === "/api/handoff" && req.method === "GET") return send(res, 200, { ok: true, engine: cfg.engine === "codex" ? "codex" : "claude", notes: handoff.status() });   // which folders have a note from the other engine waiting
+    if (p === "/api/handoff/take" && req.method === "POST") {   // the Forge box asks for the one-time note just before it sends a message (handoff.mjs)
+      const b = await json(req), repo = String(b.repo || ""), eng = b.engine === "codex" ? "codex" : "claude";
+      if (!knownRepo(repo) || repo === "job-finder") return send(res, 400, { ok: false, error: "That folder has no session here." });
+      const taken = handoff.take(repo, eng); if (taken) receipt({ kind: "handoff-delivered", repo, to: eng });
+      const note = session.intro(repo, eng) + taken;   // the save-places and routes line goes with the first message of a session, from the Forge box too (session.mjs)
+      return send(res, 200, { ok: true, note });
+    }
+    if (p === "/api/upload" && req.method === "POST") {   // a picture for a Claude Code session in that business's folder (uploads.mjs)
+      const repo = String(url.searchParams.get("repo") || "");
+      if (!knownRepo(repo) || repo === "job-finder") return send(res, 400, { ok: false, error: "Pictures can't go to that folder." });
+      let buf; try { buf = await body(req, 14e6); } catch { return send(res, 413, { ok: false, error: "That picture is too large." }); }
+      const r = uploads.saveImage(cfg, repo, decodeURIComponent(String(req.headers["x-file-name"] || "picture")), buf);
+      if (r.ok) receipt({ kind: "picture-added", repo, bytes: r.bytes, type: r.type });
+      return send(res, r.ok ? 200 : 400, r);
+    }
     if (p === "/api/term" && req.method === "GET") return send(res, 200, { available: terms.available(cfg), tabs: terms.list() });
     if (p === "/api/term/open" && req.method === "POST") {
       const b = await json(req); const repo = String(b.repo || "pyrex");
@@ -526,7 +594,11 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/engine" && req.method === "POST") {
       const b = await json(req); if (!["claude", "codex"].includes(b.engine)) return send(res, 400, { error: "claude or codex" });
       if (!engines[b.engine]) return send(res, 409, { error: `${b.engine === "codex" ? "Codex" : "Claude Code"} isn't installed on this PC.` });
-      cfg.engine = b.engine; saveConfig(cfg); broadcast("engine", { engine: cfg.engine }); return send(res, 200, { ok: true, engine: cfg.engine });
+      const was = cfg.engine === "codex" ? "codex" : "claude";
+      const hand = was !== b.engine ? handoff.switched(was, b.engine) : null;   // keep the last screen of every session on the engine being left (handoff.mjs)
+      cfg.engine = b.engine; saveConfig(cfg); broadcast("engine", { engine: cfg.engine });
+      if (hand) receipt({ kind: "engine-switched", from: hand.from, to: hand.to, notes: hand.notes.map(n => n.repo) });
+      return send(res, 200, { ok: true, engine: cfg.engine, handoff: hand ? hand.notes : [] });
     }
     if (p === "/api/mode" && req.method === "POST") {
       const b = await json(req); if (!["guarded", "trusted"].includes(b.mode)) return send(res, 400, { error: "guarded or trusted" });
@@ -580,9 +652,10 @@ const server = http.createServer(async (req, res) => {
     if (p === "/api/pyrex/behind" && req.method === "GET") return send(res, 200, await pyrexBehind(url.searchParams.has("fresh")));
     if (p === "/api/pyrex/update" && req.method === "POST") {
       if (isStarter()) return send(res, 200, { ok: false, error: "This edition updates itself from Settings, Updates." });
-      const r = await syncPyrex(); pyBehind.at = 0;
-      receipt({ kind: "pyrex-update", ok: r.ok, via: "hud button" });
-      return send(res, 200, r.ok ? { ok: true, changed: r.changed, restart: r.restart } : { ok: false, error: r.why + (r.fix ? " " + r.fix : ""), code: r.code, files: r.files });
+      const b = await json(req).catch(() => ({})), keep = b.keepEdits === true;   // only the owner's second button asks for this
+      const r = await syncPyrex(keep); pyBehind.at = 0;
+      receipt({ kind: "pyrex-update", ok: r.ok, via: "hud button", keepEdits: keep, aside: r.keptAside ? r.keptAside.files.length : 0 });
+      return send(res, 200, r.ok ? { ok: true, changed: r.changed, restart: r.restart, keptAside: r.keptAside || null } : { ok: false, error: r.why + (r.fix ? " " + r.fix : ""), code: r.code, files: r.files });
     }
     if (p === "/api/automate" && req.method === "POST") {
       const b = await json(req); const s = findSkill(b.skill); if (!s) return send(res, 404, { error: "No such skill." });
@@ -610,7 +683,7 @@ const server = http.createServer(async (req, res) => {
       if (m && req.method === "GET") return send(res, 200, m[2] === "changes" ? forgeChanges(cfg, m[1]) : forgeDiff(cfg, m[1], String(url.searchParams.get("path") || ""))); }
     if (p === "/api/settings" && req.method === "GET") {   // everything Settings shows, never the token or a key
       return send(res, 200, { engine: cfg.engine, mode: cfg.mode, hudScreen: String(cfg.hudScreen), hotkey: cfg.hotkey || "", quickModel: cfg.quickModel || "", chatModel: cfg.chatModel || "",
-        workModel: cfg.workModel || "", tokenMeter: cfg.tokenMeter !== false, autoSyncVault: !!cfg.autoSyncVault, jobTimeoutMin: cfg.jobTimeoutMin, backupAI: cfg.backupAI !== false,
+        workModel: cfg.workModel || "", codexModel: cfg.codexModel || "", tokenMeter: cfg.tokenMeter !== false, autoSyncVault: !!cfg.autoSyncVault, jobTimeoutMin: cfg.jobTimeoutMin, backupAI: cfg.backupAI !== false,
         backups: backupsReady(cfg), keys: keysStatus(), remoteHosts: cfg.remoteHosts || [], geminiVoice: cfg.voice.geminiVoice || "Charon", workspace: cfg.workspace, port: cfg.port, build: BUILD, engines,
         voice: await voiceStatus(cfg).catch(() => ({})), voicePrefs: { engine: cfg.voice.engine || "auto", elevenVoiceId: cfg.voice.elevenVoiceId || "", customVoice: cfg.voice.customVoice || "", kokoroVoice: cfg.voice.kokoroVoice || "af_heart" },
         voices: listVoices(), claude: { trouble: claudeHealth.trouble, at: claudeHealth.at }, edition: isStarter() ? "starter" : "owner" });
@@ -621,7 +694,7 @@ const server = http.createServer(async (req, res) => {
       const RULES = {
         hudScreen: (x) => /^(auto|primary|[1-6])$/.test(String(x)) ? String(x) : null,
         hotkey: (x) => x === "" || /^((ctrl|alt|shift|win)\+){1,3}([a-z0-9]|f([1-9]|1[0-2])|space)$/i.test(String(x)) ? String(x).toLowerCase() : null,
-        quickModel: (x) => model(x) ? String(x) : null, chatModel: (x) => model(x) ? String(x) : null, workModel: (x) => model(x) ? String(x) : null,
+        quickModel: (x) => model(x) ? String(x) : null, chatModel: (x) => model(x) ? String(x) : null, workModel: (x) => model(x) ? String(x) : null, codexModel: (x) => x === "" || /^[a-z0-9][a-z0-9.\-_]{1,40}$/i.test(String(x)) ? String(x) : null,
         tokenMeter: (x) => typeof x === "boolean" ? x : null, autoSyncVault: (x) => typeof x === "boolean" ? x : null, backupAI: (x) => typeof x === "boolean" ? x : null,
         jobTimeoutMin: (x) => Number.isInteger(x) && x >= 5 && x <= 120 ? x : null,
         remoteHosts: (x) => typeof x === "string" && (x === "" || /^[a-z0-9-]+(\.[a-z0-9-]+)*\.ts\.net$/.test(x.toLowerCase())) ? (x ? [x.toLowerCase()] : []) : null,
@@ -698,6 +771,8 @@ try { const seed = path.join(OS_DIR, "vault-seed"), put = (rel) => { for (const 
   if (fs.existsSync(seed)) put(""); } catch (e) { console.error("Vault seed: " + e.message); }
 // core skills: put back any that went missing or were changed, before anything runs
 try { const c = ensureCore(); if (c.restored.length) console.log("Core skills restored: " + c.restored.join(", ")); } catch (e) { console.error("Core skills: " + e.message); }
+handoff.watchLimits((m) => { receipt({ kind: "usage-limit-handoff", repo: m.repo, engine: m.from }); broadcast("handoff", m); });   // a session that hit its usage limit keeps its screen, so the other engine can carry on
+terms.onEnd(({ repo, engine, buf }) => handoff.snapshot(repo, engine, buf, "session ended"));   // the last screen of a session that ends is kept for the other engine
 server.listen(cfg.port, "127.0.0.1", () => {
   fs.mkdirSync(path.join(VAULT, "receipts"), { recursive: true });
   receipt({ kind: "bridge-start", engines: { claude: engines.claude, codex: engines.codex, git: engines.git } });

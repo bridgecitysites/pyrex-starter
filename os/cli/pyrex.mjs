@@ -25,7 +25,7 @@ async function main() {
   }
   if (cmd === "update-self") {      // Start Pyrex runs this before it starts the bridge; the bridge's Update button runs it too. One JSON line, never an error exit.
     const { updateCopy } = await import("../bridge/selfupdate.mjs"); const { ROOT } = await import("../bridge/config.mjs");
-    console.log(JSON.stringify(updateCopy(ROOT))); return;
+    console.log(JSON.stringify(updateCopy(ROOT, { keepEdits: rest.includes("--keep-edits") }))); return;
   }
   const live = await up();
   if (cmd === "doctor") {

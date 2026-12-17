@@ -392,19 +392,30 @@
    "name": "rebeccarae-marketing",
    "source": "./plugins/rebeccarae-marketing",
    "description": "Rebecca Rae Barton's marketing skills, the 21 an agency uses: Meta and TikTok ads audits, account structure, wasted spend, cross-platform audit, competitor ads, ICP and market research, copywriting, CRO and landing pages, A/B tests, UTM attribution, pricing, social strategy, email composer, retention and a read-only Klaviyo analyst.",
-   "category": "marketing"
+   "category": "marketing",
+   "tags": [
+    "agency"
+   ]
   },
   {
    "name": "adkit-ads-strategy",
    "source": "./plugins/adkit-ads-strategy",
    "description": "AdKit's Meta and Google ads strategy guides: account setup, tracking, campaign structure, creative, launch and optimisation, worked through Ads Manager by hand. Strategy only, without AdKit's platform tools or MCP.",
-   "category": "marketing"
+   "category": "marketing",
+   "tags": [
+    "agency"
+   ]
   },
   {
    "name": "ad-maker",
    "source": "./plugins/ad-maker",
    "description": "Ad creative writing from 30 hook frameworks and an angle x awareness matrix: hooks, short-form scripts, UGC briefs, storyboards, angle matrices, hook audits and image-ad prompts for TikTok, Reels, Shorts and Meta. Works without any key.",
-   "category": "marketing"
+   "category": "marketing",
+   "tags": [
+    "agency",
+    "ecom",
+    "influencer"
+   ]
   },
   {
    "name": "clip-forge",
@@ -590,6 +601,145 @@
    "source": "./plugins/userinterface-wiki",
    "description": "152 UI rules (animation principles, timing, laws of UX, typography, sound) with wrong and right code; reviews report file:line.",
    "category": "design",
+   "tags": [
+    "web",
+    "ecom"
+   ]
+  },
+  {
+   "name": "dimensional-drawing",
+   "source": "./plugins/dimensional-drawing",
+   "description": "Apple-style monochrome dimensional drawing of a UI component or product, and a companion that animates the sheet into a short film. Scanned SAFE; the film renderer (Playwright, ffmpeg) runs only by hand.",
+   "category": "design",
+   "tags": [
+    "web",
+    "agency"
+   ]
+  },
+  {
+   "name": "supply-chain-risk-auditor",
+   "source": {
+    "source": "git-subdir",
+    "url": "trailofbits/skills",
+    "path": "plugins/supply-chain-risk-auditor",
+    "sha": "149d7b21f4067765b82e67029730b42d228ef4b4"
+   },
+   "description": "Audits a project's npm, PyPI and Go dependencies for supply-chain risk: version-matched advisories, the full lockfile tree, abandoned upstreams, npm publisher concentration and install-time scripts.",
+   "category": "security",
+   "tags": [
+    "ops",
+    "all"
+   ]
+  },
+  {
+   "name": "static-analysis",
+   "source": {
+    "source": "git-subdir",
+    "url": "trailofbits/skills",
+    "path": "plugins/static-analysis",
+    "sha": "149d7b21f4067765b82e67029730b42d228ef4b4"
+   },
+   "description": "Semgrep pattern scans, CodeQL taint and data-flow analysis, and a SARIF reader that merges and de-duplicates findings. CodeQL's own terms limit free use to open-source code and research: use Semgrep only on private client repos unless CodeQL is licensed.",
+   "category": "security",
+   "tags": [
+    "web",
+    "all"
+   ]
+  },
+  {
+   "name": "differential-review",
+   "source": {
+    "source": "git-subdir",
+    "url": "trailofbits/skills",
+    "path": "plugins/differential-review",
+    "sha": "149d7b21f4067765b82e67029730b42d228ef4b4"
+   },
+   "description": "Security review of a code change: reads git history, estimates blast radius, hunts for regressions and runs an adversarial pass, then writes a report. Instructions only, no scripts or hooks.",
+   "category": "security",
+   "tags": [
+    "web",
+    "all"
+   ]
+  },
+  {
+   "name": "security-baseline",
+   "source": {
+    "source": "git-subdir",
+    "url": "rampstackco/claude-skills",
+    "path": "skills/security-baseline",
+    "sha": "9d281db6e7a5c4a0084ba89c91633a07f5f7e42b"
+   },
+   "description": "Security floor for a website before launch and each quarter after: HTTPS/TLS, security headers, cookies, secrets handling, dependency alerts, a launch checklist. Two markdown files, no scripts.",
+   "category": "security",
+   "tags": [
+    "web",
+    "ecom"
+   ]
+  },
+  {
+   "name": "stageshow",
+   "source": {
+    "source": "git-subdir",
+    "url": "benjitaylor/skills",
+    "path": "stageshow",
+    "sha": "299140fafd08df55a9c234e610c3f64af3f45531"
+   },
+   "description": "Convincing fake product UI: guidance, examples, React parts and scripts for animated product demos and bento grids on a landing page. Ships real brand logos (kit/brands/) with their own licences: never present as an endorsement.",
+   "category": "design",
+   "tags": [
+    "web"
+   ]
+  },
+  {
+   "name": "brand-identity",
+   "source": {
+    "source": "github",
+    "repo": "fatihaydost/brand-identity-skill",
+    "sha": "4639362602153ddeed49b593dd7f286bfa9627c2"
+   },
+   "description": "Brand identity sets from one brief: logo, typography and colour palette built together, measured and compared as identity cards, then a brand guidelines kit. Pin fonttools[woff]==4.69.1, uharfbuzz==0.57.0, skia-pathops==0.9.2 and brotli==1.2.1 into its venv before first use \u2014 do not let its first-run uv step auto-install them unpinned.",
+   "category": "design",
+   "tags": [
+    "agency",
+    "web"
+   ]
+  },
+  {
+   "name": "industry-website-skills",
+   "source": {
+    "source": "github",
+    "repo": "odehofficial/claude-website-skills",
+    "sha": "8d79a30689e79497244f7fe30ad8475552f41a2c"
+   },
+   "description": "The other ten skills from odehofficial/claude-website-skills (dentist, restaurant, gym, law firm, real estate, home services, consultant, e-commerce, client-dashboard, pricing-quote, website-launch). In Web Forge, use each for its brief and industry rules only: the website-launch handoff (Next.js, Vercel, Resend, Cal.com, Supabase) doesn't fit our stack, and Web Forge's own approval gates win.",
+   "category": "development",
+   "tags": [
+    "web"
+   ]
+  },
+  {
+   "name": "astro-seo-website-builder",
+   "source": {
+    "source": "git-subdir",
+    "url": "NicoSKOOL/astro-seo-website-builder",
+    "path": "plugins/website-builder",
+    "sha": "1f460de182e60b5f991dcbea8a4a2348bd0f95d7"
+   },
+   "description": "One command builds an Astro site for a service business: service and location pages, LocalBusiness/FAQ schema, llms.txt, Cloudflare Pages deploy, three agents (builder, SEO writer, auditor). Instructions only, no scripts in the plugin \u2014 before building, confirm current versions and pin astro, tailwind, gsap, @astrojs/image, resend, astro-robots-txt and wrangler rather than installing them unpinned as the command text shows.",
+   "category": "development",
+   "tags": [
+    "web"
+   ]
+  },
+  {
+   "name": "modern-web-guidance",
+   "source": {
+    "source": "github",
+    "repo": "GoogleChrome/modern-web-guidance",
+    "sha": "583b65a74d801452949eee62242c1e432b804b1e"
+   },
+   "description": "Google Chrome's official web-platform guidance: ~250 current guides (dialogs, forms, accessibility, Core Web Vitals, and more), a legacy-pattern AST scanner, and a Chrome-extensions skill. Runs `npx -y modern-web-guidance@latest` on most HTML/CSS/JS tasks (unpinned; its engine lives in the separate GoogleChrome/modern-web-guidance-src repo, read clean at 2f2ac6b). Required: set \"telemetry\": false in a project-root .mwgrc (or DISABLE_TELEMETRY=1) before use.",
+   "category": "development",
    "tags": [
     "web",
     "ecom"
