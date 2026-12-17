@@ -1,22 +1,8 @@
 {
   "version": "2026-12-17.2",
-  "published": "2026-12-17T22:52:42Z",
-  "source": "c25614b",
+  "published": "2026-12-17T22:57:07Z",
+  "source": "82cc188",
   "notes": [
-    "Saved paths in os/config.json follow a renamed folder",
-    "One Pyrex folder and shortcut on the PC; links, paths and keys follow the repo rename; updater repoints an old origin",
-    "Call the OS Pyrex everywhere (names in prose and the v1 page files); URLs and folder paths follow the repo rename",
-    "Route key for Pyrex's own folder, routes line from the Forge box, keep-aside for untracked files",
-    "Routes registry and Codex work register; Codex model is a setting like the Claude ones; new sessions point to the routes",
-    "One map of where each business saves, handed to Claude Code and Codex at session start",
-    "One release, where things go, instructions for ChatGPT and Codex",
-    "Update can keep a copy of edited files aside; Sync vault works with edited files here and only from main (build 2026-12-17.2)",
-    "Merge main into the integrated line",
-    "Continuity drill and limit watcher docs; live test waits longer",
-    "Keep a session's screen when it hits a usage limit; Nexus and phone say so",
-    "Handoff test starts from an empty handoff folder",
-    "Shared memory and smooth switching between Claude Code and Codex; Nexus Workforce view (build 2026-12-17.1)",
-    "Wip2",
-    "Wip"
+    "Improvements and fixes."
   ]
 }
