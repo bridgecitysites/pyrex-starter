@@ -1,8 +1,16 @@
 {
   "version": "2026-12-17.2",
-  "published": "2026-12-17T22:57:07Z",
-  "source": "82cc188",
+  "published": "2026-12-25T23:36:32Z",
+  "source": "f67d4a7",
   "notes": [
-    "Improvements and fixes."
+    "Websites view follows the Studio app's names, stages and payments",
+    "Watchfire Website creation gets Websites and jobs (every job's money, one site at a time, live visits by feed)",
+    "Mac wrapper for the shared starter (Pyrex.app, installer, Mac zip, restart, signed updates keep launchers runnable)",
+    "Hand-off brief reads each engine's own transcript (what was typed in the terminal, what it last said)",
+    "Continue button and a brief that says why it was made (usage limit or switch)",
+    "Hand-off skip check counts the engine and screen; stand-in drill follows the intro line",
+    "Hand-off brief built by Pyrex (asks, folder changes, cleaned screen); Hearth no longer claims to leave notes",
+    "Group Forge site versions under the latest draft and hide build mirrors",
+    "Codex Enter retried once; hand-off notes drop spinner and status frames"
   ]
 }

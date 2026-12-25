@@ -20,6 +20,22 @@ It starts empty on purpose. Tell it what you do, or link what you work on, and i
    asks before every change, and makes a Pyrex shortcut on your Desktop.
 4. Double-click **Pyrex** on the Desktop.
 
+## Install (Mac)
+
+Needs macOS 13 or newer. Pyrex is not signed with a paid Apple developer certificate, so macOS blocks the first
+open; this one-time step gets round that for this folder only:
+
+1. Unzip `Pyrex-Starter-Mac.zip` and put the `Pyrex` folder where you want to keep it (for example `Documents`).
+2. Open **Terminal** (Spotlight, then "Terminal") and run this, with the right path (you can drag the folder into
+   the Terminal window to type it): `xattr -dr com.apple.quarantine ~/Documents/Pyrex`
+3. Double-click **Install Pyrex.command**. It checks Node.js, Git and Claude Code (and offers to install them),
+   asks before every change, and sets Pyrex up. If you skip step 2, macOS 15 sends you to System Settings, then
+   Privacy & Security, then **Open Anyway**.
+4. Type `claude` in Terminal once and sign in (Pyrex runs on Claude Code), then double-click **Pyrex.app**.
+   Drag it to the Dock to keep it close.
+
+The Mac version has no global talk hotkey (that needs a macOS permission); use the microphone button in Pyrex.
+
 ## Make it yours
 
 When Pyrex opens the first time it offers three ways in, and you can use all of them:

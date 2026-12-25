@@ -8,3 +8,14 @@
 | `Pyrex-Hotkey.ps1` | The voice hotkey (Ctrl+Alt+J by default, `hotkey` in `os/config.json`, empty turns it off). Started hidden by Start Pyrex; it only listens for that key and tells the bridge, and quits if the bridge is down for three minutes |
 
 The scripts are ASCII with CRLF line endings (`.gitattributes` keeps them that way) so Windows PowerShell 5.1 reads them correctly.
+
+## Mac (`mac/`)
+
+| File | Does |
+|---|---|
+| `install-pyrex.sh` (door: `Install Pyrex.command` in the Pyrex folder) | The Mac installer: Node, Git, Claude Code, quarantine flag, terminals (pinned xterm.js), settings, the `pyrex` command. Asks before each change; safe to run again |
+| `start-pyrex.sh` | Starts the bridge and opens Pyrex in its own browser window (what `Pyrex.app` runs) |
+| `stop-pyrex.sh` | Stops the bridge and the Pyrex window |
+| `env.sh` | Shared by the three above: finds the folder, fixes PATH for a Finder launch |
+
+`Pyrex.app` is made by `tools/make_starter.py` (shared copies only). These scripts keep LF line endings and the executable bit.

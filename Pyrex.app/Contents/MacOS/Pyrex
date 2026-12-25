@@ -1,0 +1,13 @@
+#!/bin/bash
+# Pyrex.app: opens Pyrex. The work is done by os/setup/mac/start-pyrex.sh in the Pyrex folder this app sits in.
+HERE="$(cd "$(dirname "$0")" && pwd)"
+S="$(cd "$HERE/../../.." 2>/dev/null && pwd)/os/setup/mac/start-pyrex.sh"
+if [ ! -f "$S" ]; then   # the app was moved (to the Dock, Applications) or macOS runs it from a temporary copy: use the folder setup remembered
+  P="$(head -n 1 "$HOME/Library/Application Support/Pyrex/home" 2>/dev/null)"
+  [ -n "$P" ] && S="$P/os/setup/mac/start-pyrex.sh"
+fi
+if [ ! -f "$S" ]; then
+  osascript -e 'display dialog "Pyrex cannot find its folder. Open Install Pyrex.command in the Pyrex folder once, then try again." with title "Pyrex" buttons {"OK"} default button "OK" with icon caution' >/dev/null 2>&1
+  exit 1
+fi
+exec /bin/bash "$S"
