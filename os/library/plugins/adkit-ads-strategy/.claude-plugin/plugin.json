@@ -1,0 +1,10 @@
+{
+  "name": "adkit-ads-strategy",
+  "version": "1.0.0",
+  "description": "AdKit's Meta and Google ads strategy guides: account setup, tracking, campaign structure, creative, launch and optimisation, worked through Ads Manager by hand. Strategy only, without AdKit's platform tools or MCP.",
+  "author": {
+    "name": "AdKit"
+  },
+  "homepage": "https://github.com/adkit/ads-skills",
+  "license": "MIT"
+}

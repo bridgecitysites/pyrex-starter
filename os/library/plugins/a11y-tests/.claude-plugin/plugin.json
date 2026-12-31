@@ -1,0 +1,10 @@
+{
+  "name": "a11y-tests",
+  "version": "1.0.0",
+  "description": "Writes Playwright and axe accessibility tests for a site: every page, every UI state and theme, with a page finder. Copied at 5110123.",
+  "homepage": "https://github.com/danny-englander/claude-accessibility-testing-skill/tree/5110123eac429eecf898e96298210a3118a306da",
+  "author": {
+    "name": "Danny Englander",
+    "url": "https://github.com/danny-englander"
+  }
+}

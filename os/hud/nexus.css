@@ -1,0 +1,184 @@
+/* Keep the existing four signs and the Nexus within the original header footprint. */
+.top .topright:has(#nexusbtn) { gap: .32rem; }
+.top .topright:has(#nexusbtn) button.holo { width:clamp(4.7rem,7.5vw,7.8rem); }
+body[data-page="nexus"] .grid { display:none!important }
+#nexus:not([hidden]) {
+  --nx:#85e9db; --rim:rgba(124,203,211,.24);
+  display:grid; grid-template-rows:auto minmax(0,1fr) auto; min-height:0; position:relative;
+  margin:.35rem 1.25rem; background:radial-gradient(ellipse at center,#08202488,transparent 68%);
+  color:var(--text); z-index:1;
+}
+#nexus header,#nexus nav,.nx-strip {display:flex; align-items:center; gap:.4rem; flex-wrap:wrap}
+#nexus header,.nx-strip {justify-content:space-between; padding:.65rem 0; border-block:1px solid var(--rim)}
+#nexus h2,#nexus h3,#nexus h4 {margin:0; font-family:var(--font); line-height:1.25}
+#nexus h2 {letter-spacing:.24em;font-size:1.55rem;color:var(--nx)}
+#nexus h3 {font-size:1.15rem; margin:.55rem 0}
+#nexus h4 {font-size:.9rem; color:var(--nx);margin:.7rem 0}
+#nexus small,.nx-strip {display:block; font: .76rem/1.45 var(--mono);color:var(--muted);letter-spacing:.04em}
+#nexus small {margin:.2rem 0}
+#nexus .nx-strip {display:flex; padding:.38rem 0}
+#nexus button,#nexus select,#nexus input {
+  font:600 .88rem/1.3 var(--font); color:var(--text); padding:.55rem .7rem; cursor:pointer;
+  border:1px solid var(--rim); border-radius:0; background:#0b151b; overflow-wrap:anywhere;
+}
+#nexus button:is(:hover,[aria-pressed=true]),#nexus :focus-visible {border-color:var(--nx);color:var(--nx);background:#102a30}
+#nexus :focus-visible {outline:1px solid var(--nx);outline-offset:1px}
+.nx-layout {display:grid; grid-template-columns: minmax(10rem,16%) 1fr minmax(15rem,22%);min-height:0}
+.nx-layout>aside,.nx-layout>article {overflow:auto;scrollbar-width:thin;padding:1rem .75rem;min-height:0;overflow-wrap:anywhere}
+.nx-layout>aside {background:linear-gradient(120deg,#0c1820a6,transparent);border-right:1px solid var(--rim)}
+.nx-layout>aside:last-child {border-left:1px solid var(--rim);border-right:0}
+#nexus aside :is(button,input,select) {display:block;width:100%;margin:.36rem 0;text-align:left}
+#nexus aside input {cursor:text}
+#nexus aside button[type=submit] {color:var(--nx);border-color:#469588}
+#nexus p,#nexus label {color:var(--muted);font-size:.89rem}
+#nexus hr {border:0;border-top:1px solid var(--rim);margin:1rem 0}
+.nx-tree {padding:1rem 0}
+.nx-tree section {position:relative;margin-left:1rem;padding: .35rem 0 .45rem 1.5rem;border-left:1px solid var(--rim)}
+.nx-tree section:before {content:"";position:absolute;width:1rem;left:0;top:1.55rem;border-top:1px solid var(--rim)}
+.nx-tree section div {display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.45rem}
+.nx-row {display:grid;gap:.25rem;border-left:2px solid var(--steel);padding:.65rem 1rem;background:#10202a77;margin:.45rem 0}
+.nx-veil {position:fixed;inset:0;display:grid;place-items:center;overflow:hidden;pointer-events:none;z-index:1000;background:radial-gradient(#0c343a,#04090d 63%)}
+.nx-veil svg {height:100vmin;fill:#bffff2;stroke:#80e7dc;stroke-width:.36;filter:drop-shadow(0 0 6px #52dbc7)}
+.nx-veil path {fill:none;stroke-dasharray:1.2 1}
+@media(min-width:1151px) {
+  header.top:has(#nexusbtn) {grid-template-columns:auto 1fr auto;column-gap:1rem}
+  header.top:has(#nexusbtn) .engine {justify-self:center}
+}
+@media(max-width:1150px){
+  header.top:has(#nexusbtn) {grid-template-columns:auto 1fr; grid-template-areas:"brand right" "engine engine";gap:.3rem}
+  .top:has(#nexusbtn) .brand {grid-area:brand}
+  .top:has(#nexusbtn) .engine {grid-area:engine;justify-self:center}
+  .top:has(#nexusbtn) .topright {grid-area:right}
+  .top:has(#nexusbtn) .clock {display:none}
+  .top .topright:has(#nexusbtn) button.holo {width: min(13vw,7rem)}
+}
+@media(max-width:960px){
+  #nexus:not([hidden]) {display:block;overflow:auto;margin:.3rem}
+  .nx-layout {display:block}
+  .nx-layout>aside:first-child {display:flex;gap:.3rem;align-items:center}
+  #nexus aside:first-child button {flex:0 0 9rem}
+}
+@media(max-width:680px){
+  header.top:has(#nexusbtn) {grid-template-areas:"right right" "brand engine"}
+  .top:has(#nexusbtn) .topright {justify-self:center}
+  .top .topright:has(#nexusbtn) button.holo {width:17vw;height:2.5rem}
+}
+/* Company map */
+.nx-layout:has(.nx-atlas) {display:block;position:relative;min-width:0}
+.nx-layout:has(.nx-atlas)>aside:first-child,.nx-layout:has(.nx-atlas)>.nx-info:empty {display:none}
+.nx-layout:has(.nx-atlas)>.nx-info:not(:empty) {
+  position:absolute;top:0;bottom:0;right:0;width:min(23rem,98%);z-index:3;background:#0a101bf7;
+  border-left:1px solid #87abc45c;box-shadow:-18px 0 50px #01040aa6;
+}
+.nx-layout>article:has(.nx-atlas) {padding:0;height:100%;min-width:0}
+.nx-atlas {
+  height:100%;min-height:558px;box-sizing:border-box;display:flex;flex-direction:column;
+  font-family:system-ui,sans-serif;background:radial-gradient(ellipse at center,#10182a55,transparent 52%),#070910;
+}
+.nx-m-bar,.nx-m-foot {display:flex;align-items:center;justify-content:space-between;color:#9baac1;padding:.46rem 1.2rem;gap:.45rem;font: .8rem var(--mono)}
+.nx-m-bar>div {flex:1}
+.nx-m-bar>div:last-child {text-align:right}
+.nx-m-bar strong {color:white;font:600 1.05rem system-ui}
+#nexus .nx-m-bar select {padding:.34rem .65rem;background:#101520;color:#d5e2f7;border:1px solid #283448;max-width:100%}
+#nexus .nx-m-bar h3 {margin:0;letter-spacing:.16em;font:500 1.2rem/1.4 Georgia,serif;text-transform:uppercase;color:#f4f2ed;text-align:center}
+.nx-m-board {flex:1;display:grid;grid-template-rows:auto 1fr auto;min-height:0}
+.nx-m-band {display:flex;width:96%;margin:0 auto;justify-content:space-around}
+#nexus .nx-m-card {
+  display:flex;flex-flow:column;align-items:stretch;text-align:left;min-width:0;width:100%;gap:7px;
+  border:1px solid color-mix(in srgb,var(--tone) 24%,#10121b);border-radius:7px;
+  background:linear-gradient(125deg,color-mix(in srgb,var(--tone) 8%,#101520),#0e121d 66%);
+  padding:10px 13px;cursor:pointer;color:#f3f6ff;font:500 12px/1.24 system-ui;
+  transition:transform 150ms ease-out,border-color 150ms ease-out;
+}
+#nexus .nx-m-band .nx-m-card {flex:1;max-width:23.5%;margin:0 .75%}
+#nexus .nx-m-card:is(:hover,:focus-visible) {border-color:var(--tone);transform:translateY(-2px);box-shadow:0 0 20px color-mix(in srgb,var(--tone) 10%,transparent)}
+.nx-m-card span,.nx-m-head strong {min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.nx-m-head,.nx-m-body,.nx-m-tail {display:flex;align-items:center;gap:.55rem}
+.nx-m-head b {background:var(--tone);color:#11121e;border-radius:4px;padding:3px 6px;font:bold 12px monospace}
+.nx-m-head strong {text-transform:uppercase;font-size:12px;letter-spacing:.07em}
+.nx-m-head span {margin-left:auto;color:var(--tone)}
+.nx-m-stat {min-width:3rem!important;text-align:center;font:600 25px/1.1 system-ui;color:var(--tone)}
+.nx-m-card em {display:block;font:10px/1.2 monospace;color:#b2bdd1}
+.nx-m-stat em {letter-spacing:.08em;font-size:9px}
+.nx-m-body {gap:1rem}
+.nx-m-items {flex:1;display:grid;gap:4px}
+.nx-m-row {display:grid;grid-template-columns:minmax(0,1fr) 22% auto;align-items:center;gap:5px;color:#d7deea;font-size:11px}
+.nx-m-row i {display:block;height:3px;background:var(--tone);opacity:.86}
+.nx-m-row em {color:var(--tone);text-transform:uppercase}
+.nx-m-row:not(:has(i)) {grid-template-columns:minmax(0,1fr) 0 auto}
+.nx-m-tail {justify-content:space-between;border-top:1px solid #ffffff0f;padding-top:5px;color:#a4b0c6;font:11px monospace}
+.nx-m-tail .running {color:#6feecb}
+.nx-m-tail .waiting {color:#ffbe73}
+.nx-m-space {position:relative;background:radial-gradient(circle closest-side,#2d588d80,#162d5b48 27%,transparent 66%)}
+.nx-m-sky {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.nx-m-side {margin-top:10px;padding:10px 13px;background:#10141f;border-radius:6px;color:#becbe1;font:12px/1.55 system-ui}
+.nx-m-side b {font:11px monospace;letter-spacing:.13em;color:#8eabc9}
+.nx-m-side span {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nx-m-side span:has(i) {display:grid;grid-template-columns:35% 1fr 22px;align-items:center}
+.nx-m-side em {display:inline-block;min-width:33%;font-style:normal;text-transform:capitalize}
+.nx-m-side i {display:inline-block;max-width:100%;height:4px;vertical-align:middle;background:#74c0ff;margin-right:.6rem}
+.nx-m-side span:nth-child(2) i {background:#6ce1cb}
+.nx-m-side span:nth-child(4) i {background:#dbc182}
+.nx-m-sky .nx-m-hub {cursor:pointer;pointer-events:all}
+.nx-m-hub:hover circle {filter:drop-shadow(0 0 4px var(--tone))}
+.nx-m-sky text {text-anchor:middle;font:12px Georgia,serif;letter-spacing:1px;paint-order:stroke;stroke:#080b14;stroke-width:4}
+.nx-m-sky g:not([data-wire]) text {font:600 10px monospace;letter-spacing:0}
+.nx-dust {transform-origin:50% 50%;animation:nxTurn 85s linear infinite}
+.nx-signal {fill:none;stroke:#fff;stroke-dasharray:4 620;stroke-width:2;opacity:0}
+.nx-current .nx-signal {animation:nxTravel 3s linear infinite;opacity:.95;filter:drop-shadow(0 0 3px var(--tone))}
+@keyframes nxTravel {to{stroke-dashoffset:-624}}
+@keyframes nxTurn {to{transform:rotate(360deg)}}
+.nx-west,.nx-east {position:absolute;top:50%;transform:translateY(-50%);width:18.33%}
+.nx-west {left:2%}
+.nx-east {right:2%}
+.nx-m-blank {grid-row:1/-1;margin:auto;text-align:center}
+@media (prefers-reduced-motion:reduce) {
+  .nx-dust,.nx-current .nx-signal {animation:none}
+  #nexus .nx-m-card {transition:none}
+}
+@media (max-width:1100px){
+  #nexus .nx-m-card {padding:7px;gap:5px}
+  .nx-m-body {gap:.4rem}
+  .nx-m-head strong {font-size:11px}
+  .nx-m-tail {font-size:10px}
+}
+@media (max-width:960px){
+  .nx-layout>article:has(.nx-atlas) {height:auto}
+  .nx-atlas {height:auto;min-height:0}
+  .nx-m-bar {flex-wrap:wrap}
+  #nexus .nx-m-bar h3 {width:100%;order:-1}
+  .nx-m-board,.nx-m-band,.nx-m-space {display:contents}
+  .nx-atlas {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .nx-m-bar,.nx-m-foot,.nx-m-blank,.nx-m-sky {grid-column:1/-1}
+  .nx-m-bar {order:-2}
+  .nx-m-side {display:none}
+  .nx-m-sky {position:static;order:-1;height:auto;aspect-ratio:3/1}
+  .nx-west,.nx-east {position:static;width:100%;transform:none}
+  #nexus .nx-m-band .nx-m-card {margin:0;max-width:none}
+  .nx-layout:has(.nx-atlas)>.nx-info:not(:empty) {position:fixed;top:12%;bottom:10%;z-index:5}
+}
+@media(max-width:520px){.nx-atlas {grid-template-columns:1fr}.nx-m-foot{flex-wrap:wrap}}
+
+/* Live Floor */
+.nx-layout>article:has(.nx-station) {min-width:0;padding:0;display:flex;flex-direction:column;overflow:hidden}
+#nexus .nx-tools {display:flex;align-items:center;flex-wrap:wrap;gap:.28rem;background:#090f19;padding:.43rem}
+#nexus .nx-tools :is(button,select) {padding:.4rem .56rem;font-size:.85rem;min-width:2rem}
+#nexus .nx-tools select {flex:1;width:10rem;min-width:7rem;max-width:18rem}
+#nexus .nx-tools strong {color:var(--nx);margin-right:auto;font:600 .85rem var(--mono)}
+#nexus .nx-station {position:relative;flex:1;min-height:0;background:#07091c}
+.nx-station canvas {position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+#nexus .nx-key {display:flex;flex-wrap:wrap;justify-content:space-between;gap:.3rem;padding:.38rem .6rem;font:.76rem/1.3 var(--mono);background:#080e18;color:#b2c3d9}
+#nexus .nx-key span:last-child {color:#ffda8a}
+@media(max-width:960px){#nexus .nx-station {min-height:60vh}}
+
+/* Workforce view (Dec 16) */
+.nx-rules { margin: 0 0 1rem; padding: .7rem .85rem; border: 1px solid rgba(146,255,237,.3); border-left: 3px solid rgb(42,210,186); background: rgba(8,24,26,.55); font-size: .86rem; line-height: 1.5; }
+.nx-wf { display: grid; grid-template-columns: minmax(8rem, 1.1fr) minmax(12rem, 2fr) auto auto; gap: .6rem 1rem; align-items: center; padding: .6rem .2rem; border-bottom: 1px solid rgba(146,255,237,.15); }
+.nx-wf small { color: rgba(203,255,246,.6); display: block; }
+.nx-chip { display: inline-flex; align-items: center; gap: .4rem; margin: .1rem .4rem .1rem 0; padding: .2rem .55rem; border: 1px solid rgba(146,255,237,.3); border-radius: 999px; font-size: .78rem; color: rgba(203,255,246,.75); }
+.nx-chip.on { color: #fff; border-color: rgb(42,210,186); background: rgba(42,210,186,.18); }
+.nx-chip i { width: .5rem; height: .5rem; border-radius: 50%; background: rgb(42,210,186); box-shadow: 0 0 6px rgb(42,210,186); }
+@media (max-width: 960px) { .nx-wf { grid-template-columns: 1fr; } }
+
+.nx-hand { display: block; margin-top: .3rem; opacity: .8; }
+.nx-hand.wait { opacity: 1; font-weight: 600; }

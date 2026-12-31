@@ -1,0 +1,11 @@
+{
+  "name": "i-have-adhd",
+  "version": "1.0.0",
+  "description": "Answers shaped to act on: next action first, numbered steps, one next step at the end. The skill only, without the upstream hooks. Turn it on with /i-have-adhd.",
+  "author": {
+    "name": "Ayoub Ghriss",
+    "url": "https://github.com/ayghri"
+  },
+  "homepage": "https://github.com/ayghri/i-have-adhd",
+  "license": "MIT"
+}

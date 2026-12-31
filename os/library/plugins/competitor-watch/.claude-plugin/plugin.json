@@ -1,0 +1,9 @@
+{
+  "name": "competitor-watch",
+  "version": "1.0.0",
+  "description": "Weekly snapshots of competitors' prices, sales, stock, new products and promos, compared exactly with the week before in a short brief.",
+  "author": {
+    "name": "Bridge City Sites"
+  },
+  "homepage": "https://github.com/bridgecitysites/skills-library/tree/main/plugins/competitor-watch"
+}

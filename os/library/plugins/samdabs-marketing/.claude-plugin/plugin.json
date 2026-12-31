@@ -1,0 +1,9 @@
+{
+  "name": "samdabs-marketing",
+  "version": "1.0.0",
+  "description": "Three plain-text skills by Samson Tanko: a free-sources lead finder that drafts outreach for a person to send, an AI footprint audit, and a local SEO audit of a Google Business Profile.",
+  "author": {
+    "name": "Samson Tanko"
+  },
+  "homepage": "https://github.com/samdabs/marketing-skills"
+}

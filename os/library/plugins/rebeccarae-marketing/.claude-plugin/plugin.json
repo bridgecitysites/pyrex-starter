@@ -1,0 +1,10 @@
+{
+  "name": "rebeccarae-marketing",
+  "version": "1.0.0",
+  "description": "Rebecca Rae Barton's marketing skills, the 21 an agency uses: Meta and TikTok ads audits, account structure, wasted spend, cross-platform audit, competitor ads, ICP and market research, copywriting, CRO and landing pages, A/B tests, UTM attribution, pricing, social strategy, email composer, retention and a read-only Klaviyo analyst.",
+  "author": {
+    "name": "Rebecca Rae Barton"
+  },
+  "homepage": "https://github.com/thatrebeccarae/claude-marketing",
+  "license": "MIT"
+}

@@ -1,0 +1,10 @@
+{
+  "name": "grilling",
+  "version": "1.0.0",
+  "description": "Matt Pocock's grilling skill: an interview in numbered rounds, each question with a recommended answer, until no decision is left assumed. /grill-me starts it. Copied at abeeaf9.",
+  "homepage": "https://github.com/mattpocock/skills/tree/abeeaf95660ba9e8b7c753eb38f441ca707a8823/skills/productivity/grilling",
+  "author": {
+    "name": "Matt Pocock",
+    "url": "https://github.com/mattpocock"
+  }
+}

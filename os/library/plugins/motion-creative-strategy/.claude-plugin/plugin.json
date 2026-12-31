@@ -1,0 +1,8 @@
+{
+  "name": "motion-creative-strategy",
+  "version": "1.0.0",
+  "description": "Motion's eight creative strategy skills: brand intake, review audit, creative strategy engine (pain x persona x awareness stage), creative mechanics, hook writing, hook tactics, hook voice patterns and visual formats. Instructions only.",
+  "author": { "name": "Motion Creative Strategy Team" },
+  "homepage": "https://github.com/motion-team/creative-strategy-skills",
+  "license": "MIT"
+}

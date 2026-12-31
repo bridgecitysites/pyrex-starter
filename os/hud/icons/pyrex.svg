@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512">
+  <title>pyrex-emblem</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path d="M256 30 L451.722 143 L451.722 369 L256 482 L60.278 369 L60.278 143 Z" fill="#0d1014" stroke="#b9c1cb" stroke-width="8" stroke-miterlimit="10"/>
+    <path d="M256 56 L429.205 156 L429.205 356 L256 456 L82.795 356 L82.795 156 Z" fill="none" stroke="#4a5a6b" stroke-width="2" stroke-miterlimit="10"/>
+    <path d="M191 386 L321 386 C323.761 386 326 388.239 326 391 L326 391 C326 393.761 323.761 396 321 396 L191 396 C188.239 396 186 393.761 186 391 L186 391 C186 388.239 188.239 386 191 386 Z" fill="#b9c1cb"/>
+    <path d="M256 46 L84 145" fill="none" stroke="#ece6d6" stroke-width="3" stroke-miterlimit="10"/>
+    <path d="M256 100 L330 230 L318 330 L256 370 Z" fill="#8f0c22"/>
+    <path d="M256 100 L256 370 L194 330 L182 250 L214 170 L238 226 Z" fill="#c8102e"/>
+    <path d="M256 192 L300 282 L290 336 L256 356 Z" fill="#b8861c"/>
+    <path d="M256 192 L256 356 L222 336 L212 290 L236 246 Z" fill="#e0a526"/>
+    <path d="M256 272 L276 318 L256 346 L236 318 Z" fill="#ece6d6"/>
+  </g>
+</svg>
